@@ -1,124 +1,2140 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Simple Memo</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>그랑프리 장애물 경마 내기 — Grand Derby</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap');
 
-<style>
-  body {
-    margin:0;
-    font-family: system-ui, sans-serif;
-    display:flex;
-    height:100vh;
-  }
-  aside {
-    width:240px;
-    border-right:1px solid #eee;
-    padding:12px;
-    overflow-y:auto;
-  }
-  main {
-    flex:1;
-    padding:12px;
-    display:flex;
-    flex-direction:column;
-  }
-  button {
-    padding:8px 12px;
-    border:1px solid #222;
-    background:#fff;
-    border-radius:10px;
-    cursor:pointer;
-  }
-  button:hover {
-    background:#222;
-    color:#fff;
-  }
-  .memo-item {
-    padding:8px;
-    border-radius:8px;
-    cursor:pointer;
-    margin-top:6px;
-    border:1px solid #eee;
-  }
-  .memo-item.active {
-    background:#222;
-    color:#fff;
-  }
-  textarea {
-    flex:1;
-    width:100%;
-    border:1px solid #ddd;
-    border-radius:12px;
-    padding:12px;
-    font-size:15px;
-    resize:none;
-  }
-</style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0a1019;
+      color: #f1f5f9;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.5); border-radius: 999px; }
+
+    .glass-panel {
+      background: rgba(13, 20, 34, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    @keyframes slowMoPulse {
+      0%, 100% { box-shadow: inset 0 0 60px rgba(251, 191, 36, 0.35); }
+      50% { box-shadow: inset 0 0 115px rgba(245, 158, 11, 0.65); }
+    }
+    .slowmo-vignette { animation: slowMoPulse 0.85s ease-in-out infinite; }
+
+    @keyframes popIn {
+      0% { transform: scale(0.88) translateY(12px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .animate-pop-in { animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    canvas { display: block; touch-action: none; }
+  </style>
 </head>
+<body class="flex flex-col h-screen w-screen overflow-hidden select-none">
 
-<body>
+  <!-- Top Header -->
+  <header class="h-[52px] min-h-[52px] px-3 sm:px-4 bg-slate-950/95 border-b border-slate-800/80 flex items-center justify-between gap-2 z-30 shrink-0">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-400 via-teal-500 to-amber-400 flex items-center justify-center shadow-lg shadow-emerald-500/20 shrink-0">
+        <span class="text-lg leading-none">🏇</span>
+      </div>
+      <div class="flex items-center gap-2 min-w-0">
+        <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">그랑프리 장애물 경마</h1>
+        <span id="headerBetBadge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/30 truncate max-w-[180px]">
+          ☕ 오늘 커피 쏘기
+        </span>
+      </div>
+    </div>
 
-<aside>
-  <button onclick="newMemo()">+ 새 메모</button>
-  <div id="list"></div>
-</aside>
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div class="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 border border-slate-700/80 text-xs font-semibold text-slate-300">
+        <span id="statusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+        <span id="statusText">출발 대기</span>
+      </div>
 
-<main>
-  <textarea id="editor" placeholder="메모를 입력하세요..." oninput="saveMemo()"></textarea>
-</main>
+      <button id="btnSound" type="button" title="효과음 켜기/끄기"
+        class="px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700/70 transition flex items-center gap-1 cursor-pointer">
+        <span id="soundIcon">🔊</span>
+        <span class="hidden sm:inline">사운드</span>
+      </button>
 
-<script>
-let memos = JSON.parse(localStorage.getItem("memos") || "[]");
-let current = null;
+      <button id="btnToggleDrawer" type="button"
+        class="lg:hidden px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-xs font-bold text-emerald-300 border border-emerald-400/40 transition cursor-pointer">
+        ⚙️ 설정
+      </button>
+    </div>
+  </header>
 
-function render() {
-  const list = document.getElementById("list");
-  list.innerHTML = "";
+  <!-- Workspace -->
+  <div class="relative flex-1 flex overflow-hidden">
 
-  memos.forEach((m, i) => {
-    const div = document.createElement("div");
-    div.className = "memo-item" + (i === current ? " active" : "");
-    div.textContent = m.text.split("\n")[0] || "빈 메모";
-    div.onclick = () => openMemo(i);
-    list.appendChild(div);
-  });
-}
+    <!-- Left Setup Sidebar -->
+    <aside id="setupPanel"
+      class="glass-panel w-80 max-w-[88vw] h-full flex flex-col z-20 transition-transform duration-300 ease-out
+             fixed lg:static inset-y-0 left-0 top-[52px] lg:top-0 border-r border-slate-800/90 shrink-0">
+      <div class="flex-1 overflow-y-auto p-3 space-y-3">
 
-function newMemo() {
-  memos.unshift({ text: "" });
-  current = 0;
-  document.getElementById("editor").value = "";
-  saveAll();
-  render();
-}
+        <!-- Bet Topic -->
+        <div>
+          <label for="betInput" class="block text-xs font-bold text-slate-300 mb-1">🎯 내기 주제 / 벌칙</label>
+          <input id="betInput" type="text" value="☕ 오늘 커피 쏘기" maxlength="40"
+            class="w-full px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition" />
+          <div class="flex flex-wrap gap-1 mt-1.5">
+            <button type="button" class="bet-preset px-2 py-0.5 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[11px] text-slate-300 border border-slate-700/60 cursor-pointer" data-bet="☕ 오늘 커피 쏘기">☕ 커피</button>
+            <button type="button" class="bet-preset px-2 py-0.5 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[11px] text-slate-300 border border-slate-700/60 cursor-pointer" data-bet="🍗 야식 치킨 결제">🍗 치킨</button>
+            <button type="button" class="bet-preset px-2 py-0.5 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[11px] text-slate-300 border border-slate-700/60 cursor-pointer" data-bet="🎤 노래방 첫 곡">🎤 노래</button>
+            <button type="button" class="bet-preset px-2 py-0.5 rounded-md bg-slate-800/80 hover:bg-slate-700 text-[11px] text-slate-300 border border-slate-700/60 cursor-pointer" data-bet="🧹 설거지 당번">🧹 설거지</button>
+          </div>
+        </div>
 
-function openMemo(i) {
-  current = i;
-  document.getElementById("editor").value = memos[i].text;
-  render();
-}
+        <!-- Participants -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="namesInput" class="text-xs font-bold text-slate-300">🐎 출전 주자 (최대 16명)</label>
+            <span id="racerCountBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">8마리 출전</span>
+          </div>
+          <textarea id="namesInput" rows="3" placeholder="쉼표(,)나 줄바꿈으로 구분하세요"
+            class="w-full px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/80 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 transition resize-none leading-relaxed">민수, 지현, 철수, 영희, 도윤, 서연, 현우, 수빈</textarea>
+          <div class="flex items-center gap-1.5 mt-1.5">
+            <button id="btnShuffle" type="button"
+              class="flex-1 py-1.5 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition cursor-pointer">
+              🔀 레인 추첨
+            </button>
+            <button id="btnClearNames" type="button"
+              class="py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-rose-950/80 hover:text-rose-300 text-xs font-semibold text-slate-400 border border-slate-700 transition cursor-pointer" title="초기화">
+              🗑️
+            </button>
+          </div>
+        </div>
 
-function saveMemo() {
-  if (current === null) return;
-  memos[current].text = document.getElementById("editor").value;
-  saveAll();
-  render();
-}
+        <!-- Track Selection -->
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">🏟️ 경기장 코스</label>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-track="turf"
+              class="track-btn p-2 rounded-xl border text-center transition cursor-pointer bg-emerald-500/20 border-emerald-400 text-white">
+              <div class="text-base leading-none mb-1">🌿</div>
+              <div class="text-[11px] font-extrabold">잔디 파크</div>
+              <div class="text-[9px] text-emerald-200/80">밸런스 코스</div>
+            </button>
+            <button type="button" data-track="desert"
+              class="track-btn p-2 rounded-xl border text-center transition cursor-pointer bg-slate-900/70 border-slate-700/80 text-slate-300 hover:bg-slate-800">
+              <div class="text-base leading-none mb-1">🏜️</div>
+              <div class="text-[11px] font-extrabold">사막 늪지</div>
+              <div class="text-[9px] text-slate-400">슬로우·막힘↑</div>
+            </button>
+            <button type="button" data-track="cyber"
+              class="track-btn p-2 rounded-xl border text-center transition cursor-pointer bg-slate-900/70 border-slate-700/80 text-slate-300 hover:bg-slate-800">
+              <div class="text-base leading-none mb-1">⚡</div>
+              <div class="text-[11px] font-extrabold">네온 서킷</div>
+              <div class="text-[9px] text-slate-400">터보·스킬↑</div>
+            </button>
+          </div>
+        </div>
 
-function saveAll() {
-  localStorage.setItem("memos", JSON.stringify(memos));
-}
+        <!-- Distance Selection -->
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">📏 레이스 거리</label>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-dist="short" class="dist-btn py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer bg-slate-900/80 border-slate-700 text-slate-300 hover:bg-slate-800">단거리 (800m)</button>
+            <button type="button" data-dist="medium" class="dist-btn py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer bg-cyan-500/20 border-cyan-400 text-cyan-200">중거리 (1200m)</button>
+            <button type="button" data-dist="long" class="dist-btn py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer bg-slate-900/80 border-slate-700 text-slate-300 hover:bg-slate-800">장거리 (1700m)</button>
+          </div>
+        </div>
 
-if (memos.length === 0) newMemo();
-else {
-  current = 0;
-  document.getElementById("editor").value = memos[0].text;
-}
+        <!-- Winning Rank -->
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">🏆 당첨 순위</label>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-rank-mode="first"
+              class="rank-btn py-1.5 px-2 rounded-lg text-xs font-bold border transition cursor-pointer bg-amber-500/20 border-amber-400 text-amber-200">🥇 1등</button>
+            <button type="button" data-rank-mode="last"
+              class="rank-btn py-1.5 px-2 rounded-lg text-xs font-bold border transition cursor-pointer bg-slate-900/80 border-slate-700 text-slate-300 hover:bg-slate-800">💀 꼴찌</button>
+            <button type="button" data-rank-mode="custom"
+              class="rank-btn py-1.5 px-2 rounded-lg text-xs font-bold border transition cursor-pointer bg-slate-900/80 border-slate-700 text-slate-300 hover:bg-slate-800">🎯 N등</button>
+          </div>
+          <div id="customRankRow" class="hidden mt-1.5 flex items-center justify-between bg-slate-900/80 border border-slate-700/80 rounded-lg px-3 py-1.5">
+            <span class="text-xs text-slate-300">당첨 등수</span>
+            <div class="flex items-center gap-1.5">
+              <button id="btnRankDec" type="button" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold cursor-pointer">-</button>
+              <input id="customRankInput" type="number" min="1" max="16" value="2"
+                class="w-11 text-center bg-slate-950 border border-slate-700 rounded py-0.5 text-xs font-bold text-amber-300 focus:outline-none" />
+              <button id="btnRankInc" type="button" class="w-6 h-6 rounded bg-slate-800 hover:bg-slate-700 text-white font-bold cursor-pointer">+</button>
+            </div>
+          </div>
+        </div>
 
-render();
-</script>
+        <!-- Toggles -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between bg-slate-900/60 border border-slate-800 rounded-xl px-3 py-2">
+            <div>
+              <div class="text-xs font-bold text-slate-200">✨ 주자 고유 스킬 활성화</div>
+              <div class="text-[10px] text-slate-400">부스트·번개·점프·바나나·쉴드</div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input id="toggleSkills" type="checkbox" checked class="sr-only peer" />
+              <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:bg-emerald-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+            </label>
+          </div>
+          <div class="flex items-center justify-between bg-slate-900/60 border border-slate-800 rounded-xl px-3 py-2">
+            <div>
+              <div class="text-xs font-bold text-slate-200">🌪️ 돌발 변수 자동 발동</div>
+              <div class="text-[10px] text-slate-400">약 6초마다 트랙에 랜덤 변수 발생</div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input id="toggleAutoChaos" type="checkbox" checked class="sr-only peer" />
+              <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:bg-fuchsia-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+            </label>
+          </div>
+          <div class="flex items-center justify-between bg-slate-900/60 border border-slate-800 rounded-xl px-3 py-2">
+            <div>
+              <div class="text-xs font-bold text-slate-200">🎬 포토피니시 슬로우 모션</div>
+              <div class="text-[10px] text-slate-400">결승선 직전 줌인 연출</div>
+            </div>
+            <label class="relative inline-flex items-center cursor-pointer">
+              <input id="toggleSlowMo" type="checkbox" checked class="sr-only peer" />
+              <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:bg-amber-500 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:after:translate-x-4"></div>
+            </label>
+          </div>
+        </div>
 
+        <!-- Obstacle Legend -->
+        <div class="bg-slate-900/50 border border-slate-800/80 rounded-xl p-2.5">
+          <div class="text-[11px] font-bold text-slate-300 mb-1.5">🚧 트랙 기믹 안내</div>
+          <div class="grid grid-cols-2 gap-1 text-[10px] text-slate-400">
+            <div>🟫 <span class="text-amber-300 font-semibold">슬로우 늪</span>: 속도 급감</div>
+            <div>⚡ <span class="text-cyan-300 font-semibold">부스트 패드</span>: 순간 가속</div>
+            <div>🚧 <span class="text-rose-300 font-semibold">개폐 차단기</span>: 닫히면 막힘</div>
+            <div>🧱 <span class="text-orange-300 font-semibold">바리케이드</span>: 충돌·우회</div>
+          </div>
+        </div>
+
+        <!-- History -->
+        <div id="historySection" class="hidden">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-bold text-slate-300">📜 최근 내기 기록</span>
+            <button id="btnClearHistory" type="button" class="text-[10px] text-slate-400 hover:text-rose-400 cursor-pointer">지우기</button>
+          </div>
+          <div id="historyList" class="space-y-1"></div>
+        </div>
+      </div>
+
+      <!-- Sticky Footer -->
+      <div class="p-3 border-t border-slate-800/90 bg-slate-950/90 space-y-2 shrink-0">
+        <button id="btnStart" type="button"
+          class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-black text-sm tracking-wide shadow-lg shadow-emerald-500/25 active:scale-[0.99] transition flex items-center justify-center gap-2 cursor-pointer">
+          <span>🏁</span>
+          <span id="btnStartText">게이트 오픈! 경주 시작</span>
+        </button>
+        <div class="flex gap-2">
+          <button id="btnReset" type="button"
+            class="flex-1 py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 transition cursor-pointer">
+            🔄 트랙 재생성
+          </button>
+          <button id="btnChaos" type="button" disabled
+            class="flex-1 py-2 px-3 rounded-lg bg-fuchsia-500/15 hover:bg-fuchsia-500/25 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-bold text-fuchsia-300 border border-fuchsia-400/40 transition cursor-pointer">
+            🌪️ 돌발 변수!
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Track Stage -->
+    <main id="stageContainer" class="relative flex-1 h-full bg-[#070d14] overflow-hidden flex flex-col">
+      <canvas id="raceCanvas" class="w-full h-full"></canvas>
+
+      <!-- Slow-Motion Vignette -->
+      <div id="slowMoOverlay" class="pointer-events-none absolute inset-0 hidden slowmo-vignette z-10">
+        <div class="absolute top-14 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-black text-xs tracking-widest uppercase shadow-lg">
+          📸 PHOTO FINISH · SLOW MOTION 📸
+        </div>
+      </div>
+
+      <!-- Top Live Commentary Bar & Progress -->
+      <div class="pointer-events-none absolute top-3 left-3 right-3 flex items-start justify-between gap-2 z-10">
+        <!-- Live Commentary Ticker -->
+        <div class="glass-panel rounded-xl px-3 py-2 max-w-[65%] sm:max-w-lg flex items-center gap-2 shadow-lg">
+          <span class="px-1.5 py-0.5 rounded bg-rose-500/90 text-[10px] font-black text-white shrink-0">LIVE</span>
+          <div id="commentaryText" class="text-xs sm:text-sm font-bold text-slate-100 truncate">
+            출발 게이트에 주자들이 정렬했습니다! 내기 시작을 눌러주세요.
+          </div>
+        </div>
+
+        <!-- Live Mini Leaderboard (Top-Right) -->
+        <div class="glass-panel pointer-events-auto rounded-xl p-2 w-44 sm:w-52 max-h-[55vh] flex flex-col">
+          <div class="flex items-center justify-between pb-1 mb-1 border-b border-slate-700/70 shrink-0">
+            <span class="text-[11px] font-extrabold text-slate-200">📊 실시간 순위</span>
+            <span id="goalRankBadge" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">목표: 1등</span>
+          </div>
+          <div id="leaderboardList" class="overflow-y-auto space-y-1 pr-0.5"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Progress Bar + Race Controls -->
+      <div class="absolute bottom-3 left-3 right-3 z-10 flex flex-col gap-2 pointer-events-none">
+        <!-- Interactive buttons during race -->
+        <div id="raceControls" class="hidden pointer-events-auto flex items-center justify-center gap-2">
+          <button id="btnFastForward" type="button"
+            class="glass-panel px-4 py-2 rounded-full text-xs font-extrabold text-white border border-cyan-400/50 hover:bg-cyan-500/20 active:scale-95 transition flex items-center gap-1.5 cursor-pointer shadow-lg">
+            <span>⏩</span>
+            <span>2배속 (꾹 누르기 / Space)</span>
+          </button>
+          <button id="btnChaosFloat" type="button"
+            class="glass-panel px-3.5 py-2 rounded-full text-xs font-extrabold text-fuchsia-300 border border-fuchsia-400/50 hover:bg-fuchsia-500/20 active:scale-95 transition flex items-center gap-1.5 cursor-pointer shadow-lg">
+            <span>🌪️</span>
+            <span id="chaosFloatLabel">돌발 변수!</span>
+          </button>
+        </div>
+
+        <!-- Horizontal Course Minimap Bar -->
+        <div class="glass-panel pointer-events-auto rounded-xl px-3 py-2 flex items-center gap-3">
+          <span class="text-[10px] font-extrabold text-emerald-300 shrink-0">START</span>
+          <div class="relative flex-1 h-5 bg-slate-950/90 rounded-full border border-slate-800 overflow-hidden">
+            <canvas id="minimapCanvas" class="w-full h-full"></canvas>
+          </div>
+          <span id="distanceHud" class="text-[11px] font-extrabold text-amber-300 shrink-0 min-w-[68px] text-right">0 / 1200m</span>
+        </div>
+      </div>
+
+      <!-- Winner Announcement Modal -->
+      <div id="winnerModal" class="hidden absolute inset-0 z-30 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel animate-pop-in w-full max-w-md rounded-2xl p-5 sm:p-6 border border-amber-400/40 text-center relative overflow-hidden shadow-2xl">
+          <div class="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500"></div>
+          <div id="modalBetTopic" class="text-xs font-bold uppercase tracking-widest text-amber-300 mb-1">☕ 오늘 커피 쏘기</div>
+          <div id="modalRankSubtitle" class="text-sm font-semibold text-slate-300 mb-3">🥇 영광의 1등 당첨!</div>
+
+          <div class="my-3 py-4 px-5 rounded-2xl bg-slate-900/90 border border-slate-700/80 flex flex-col items-center">
+            <div id="modalWinnerBadge" class="w-14 h-14 rounded-full mb-2 shadow-lg border-2 border-white/80 flex items-center justify-center text-2xl">
+              🏇
+            </div>
+            <div id="modalWinnerName" class="text-3xl sm:text-4xl font-black text-white tracking-tight">민수</div>
+            <div id="modalWinnerMeta" class="text-xs text-slate-400 mt-1.5">기록 16.4초 · 잔디 파크 (1200m)</div>
+          </div>
+
+          <div class="mt-3 mb-4 text-left bg-slate-900/60 rounded-xl p-3 border border-slate-800 max-h-40 overflow-y-auto">
+            <div class="text-[11px] font-bold text-slate-400 mb-1.5">최종 도착 순위</div>
+            <div id="modalRankingList" class="space-y-1 text-xs"></div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <button id="btnCopyResult" type="button"
+              class="flex-1 py-2.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-100 border border-slate-600 transition cursor-pointer">
+              📋 결과 복사 (카톡용)
+            </button>
+            <button id="btnPlayAgain" type="button"
+              class="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-400 hover:from-emerald-300 hover:to-teal-300 text-slate-950 text-xs font-black transition cursor-pointer">
+              🔁 바로 다시 경주
+            </button>
+          </div>
+          <button id="btnCloseModal" type="button"
+            class="mt-2.5 text-xs text-slate-400 hover:text-slate-200 underline cursor-pointer">
+            닫고 트랙 보기
+          </button>
+        </div>
+      </div>
+
+      <!-- Toast -->
+      <div id="toast" class="pointer-events-none hidden fixed bottom-16 right-5 z-50 px-4 py-2 rounded-xl bg-slate-900/95 border border-emerald-400/50 text-xs font-bold text-emerald-200 shadow-xl">
+        복사되었습니다!
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. WEB AUDIO SYNTHESIZER
+      // ============================================================
+      class DerbyAudio {
+        constructor() {
+          this.ctx = null;
+          this.enabled = true;
+          this.lastStep = 0;
+        }
+        init() {
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+        }
+        playStartBell() {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          try {
+            // Gate bell + horn
+            [880, 1174.66].forEach((f, i) => {
+              const osc = this.ctx.createOscillator();
+              const g = this.ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(f, now + i * 0.08);
+              g.gain.setValueAtTime(0.18, now + i * 0.08);
+              g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.35);
+              osc.connect(g); g.connect(this.ctx.destination);
+              osc.start(now + i * 0.08); osc.stop(now + i * 0.08 + 0.38);
+            });
+          } catch (_) {}
+        }
+        playHoofBeat() {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          if (now - this.lastStep < 0.16) return;
+          this.lastStep = now;
+          try {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(110 + Math.random() * 35, now);
+            osc.frequency.exponentialRampToValueAtTime(42, now + 0.045);
+            g.gain.setValueAtTime(0.045, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+            osc.connect(g); g.connect(this.ctx.destination);
+            osc.start(now); osc.stop(now + 0.055);
+          } catch (_) {}
+        }
+        playBoost() {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          try {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(320, now);
+            osc.frequency.exponentialRampToValueAtTime(880, now + 0.16);
+            g.gain.setValueAtTime(0.09, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+            osc.connect(g); g.connect(this.ctx.destination);
+            osc.start(now); osc.stop(now + 0.2);
+          } catch (_) {}
+        }
+        playSlow() {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          try {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(240, now);
+            osc.frequency.exponentialRampToValueAtTime(85, now + 0.14);
+            g.gain.setValueAtTime(0.09, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+            osc.connect(g); g.connect(this.ctx.destination);
+            osc.start(now); osc.stop(now + 0.18);
+          } catch (_) {}
+        }
+        playBonk() {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          try {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(160, now);
+            osc.frequency.exponentialRampToValueAtTime(55, now + 0.12);
+            g.gain.setValueAtTime(0.11, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+            osc.connect(g); g.connect(this.ctx.destination);
+            osc.start(now); osc.stop(now + 0.15);
+          } catch (_) {}
+        }
+        playZap() {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          try {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(920, now);
+            osc.frequency.exponentialRampToValueAtTime(180, now + 0.22);
+            g.gain.setValueAtTime(0.12, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+            osc.connect(g); g.connect(this.ctx.destination);
+            osc.start(now); osc.stop(now + 0.25);
+          } catch (_) {}
+        }
+        playFanfare() {
+          if (!this.enabled || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          try {
+            const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+            notes.forEach((f, i) => {
+              const osc = this.ctx.createOscillator();
+              const g = this.ctx.createGain();
+              osc.type = 'triangle';
+              const t = now + i * 0.085;
+              osc.frequency.setValueAtTime(f, t);
+              g.gain.setValueAtTime(0.16, t);
+              g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+              osc.connect(g); g.connect(this.ctx.destination);
+              osc.start(t); osc.stop(t + 0.48);
+            });
+          } catch (_) {}
+        }
+      }
+      const audio = new DerbyAudio();
+
+      // ============================================================
+      // 2. TRACK THEMES & SKILLS
+      // ============================================================
+      const TRACK_THEMES = {
+        turf: {
+          id: 'turf',
+          name: '🌿 잔디 파크',
+          bgTop: '#0b2218',
+          laneEven: '#133a27',
+          laneOdd: '#103121',
+          lineColor: 'rgba(255,255,255,0.16)',
+          railColor: '#e2e8f0',
+          slowColor: '#6b4423',
+          slowBorder: '#925e32',
+          slowLabel: '진흙탕',
+          boostColor: '#06b6d4',
+          mudRate: 1.0,
+          blockRate: 1.0,
+          boostRate: 1.0,
+          skillRate: 1.0
+        },
+        desert: {
+          id: 'desert',
+          name: '🏜️ 사막 늪지',
+          bgTop: '#291a0d',
+          laneEven: '#4a3119',
+          laneOdd: '#3f2914',
+          lineColor: 'rgba(253,224,71,0.16)',
+          railColor: '#f59e0b',
+          slowColor: '#7c2d12',
+          slowBorder: '#c2410c',
+          slowLabel: '유사 늪',
+          boostColor: '#facc15',
+          mudRate: 1.5,
+          blockRate: 1.4,
+          boostRate: 0.9,
+          skillRate: 1.0
+        },
+        cyber: {
+          id: 'cyber',
+          name: '⚡ 네온 서킷',
+          bgTop: '#090b1d',
+          laneEven: '#131836',
+          laneOdd: '#0e132c',
+          lineColor: 'rgba(56,189,248,0.22)',
+          railColor: '#38bdf8',
+          slowColor: '#581c87',
+          slowBorder: '#a855f7',
+          slowLabel: '중력장',
+          boostColor: '#22d3ee',
+          mudRate: 0.95,
+          blockRate: 1.15,
+          boostRate: 1.5,
+          skillRate: 1.35
+        }
+      };
+
+      const DISTANCES = {
+        short: { label: '800m', lengthPx: 4200, meters: 800 },
+        medium: { label: '1200m', lengthPx: 6200, meters: 1200 },
+        long: { label: '1700m', lengthPx: 8600, meters: 1700 }
+      };
+
+      const SKILLS = [
+        { id: 'dash', name: '막판 스퍼트', icon: '🚀', color: '#f97316', desc: '폭발적 가속' },
+        { id: 'shield', name: '철벽 가드', icon: '🛡️', color: '#38bdf8', desc: '장애물·슬로우 무시' },
+        { id: 'zap', name: '선두 저격', icon: '⚡', color: '#facc15', desc: '1등에게 번개 타격' },
+        { id: 'jump', name: '슈퍼 점프', icon: '🦘', color: '#34d399', desc: '장애물 도약 돌파' },
+        { id: 'gust', name: '돌풍 밀치기', icon: '🌪️', color: '#a855f7', desc: '주변 경쟁자 견제' },
+        { id: 'banana', name: '바나나 투척', icon: '🍌', color: '#fde047', desc: '뒤에 슬로우 함정 투하' }
+      ];
+
+      const RACER_COLORS = [
+        '#ef4444', '#3b82f6', '#eab308', '#10b981', '#a855f7',
+        '#f97316', '#06b6d4', '#ec4899', '#84cc16', '#6366f1',
+        '#14b8a6', '#f43f5e', '#fbbf24', '#38bdf8', '#c084fc', '#fb923c'
+      ];
+
+      const HORSE_COATS = [
+        '#8b5a2b', '#5c3a21', '#d2b48c', '#f8fafc', '#334155',
+        '#a0522d', '#7c4728', '#e2c799'
+      ];
+
+      // ============================================================
+      // 3. STATE
+      // ============================================================
+      const START_X = 180;
+
+      const state = {
+        phase: 'idle', // 'idle' | 'running' | 'finished'
+        trackId: 'turf',
+        distId: 'medium',
+        rankMode: 'first', // 'first' | 'last' | 'custom'
+        customRank: 2,
+        skillsEnabled: true,
+        autoChaosEnabled: true,
+        slowMoEnabled: true,
+        cameraMode: 'auto', // 'auto' | 'overview'
+        fastForward: false,
+        betTitle: '☕ 오늘 커피 쏘기',
+
+        racers: [],
+        obstacles: [],
+        finishedOrder: [],
+        winnerRacer: null,
+        particles: [],
+        confetti: [],
+        lightningBolts: [],
+        floatingTexts: [],
+
+        camX: 0,
+        camZoom: 1,
+        timeScale: 1,
+        slowMoActive: false,
+        simTime: 0,
+        chaosCooldown: 0,
+        autoChaosTimer: 5.5,
+        screenShake: 0,
+        history: []
+      };
+
+      try {
+        const saved = localStorage.getItem('grand_derby_bet_v1');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed.history)) state.history = parsed.history.slice(0, 8);
+        }
+      } catch (_) {}
+
+      function saveHistory() {
+        try {
+          localStorage.setItem('grand_derby_bet_v1', JSON.stringify({ history: state.history.slice(0, 8) }));
+        } catch (_) {}
+      }
+
+      // ============================================================
+      // 4. DOM ELEMENTS
+      // ============================================================
+      const canvas = document.getElementById('raceCanvas');
+      const ctx = canvas.getContext('2d');
+      const miniCanvas = document.getElementById('minimapCanvas');
+      const miniCtx = miniCanvas.getContext('2d');
+      const stageContainer = document.getElementById('stageContainer');
+
+      const elSetupPanel = document.getElementById('setupPanel');
+      const elBetInput = document.getElementById('betInput');
+      const elHeaderBetBadge = document.getElementById('headerBetBadge');
+      const elNamesInput = document.getElementById('namesInput');
+      const elRacerCountBadge = document.getElementById('racerCountBadge');
+      const elCustomRankRow = document.getElementById('customRankRow');
+      const elCustomRankInput = document.getElementById('customRankInput');
+      const elToggleSkills = document.getElementById('toggleSkills');
+      const elToggleAutoChaos = document.getElementById('toggleAutoChaos');
+      const elToggleSlowMo = document.getElementById('toggleSlowMo');
+
+      const elBtnStart = document.getElementById('btnStart');
+      const elBtnStartText = document.getElementById('btnStartText');
+      const elBtnReset = document.getElementById('btnReset');
+      const elBtnChaos = document.getElementById('btnChaos');
+      const elBtnChaosFloat = document.getElementById('btnChaosFloat');
+      const elChaosFloatLabel = document.getElementById('chaosFloatLabel');
+      const elBtnFastForward = document.getElementById('btnFastForward');
+      const elRaceControls = document.getElementById('raceControls');
+
+      const elStatusDot = document.getElementById('statusDot');
+      const elStatusText = document.getElementById('statusText');
+      const elCommentaryText = document.getElementById('commentaryText');
+      const elLeaderboardList = document.getElementById('leaderboardList');
+      const elGoalRankBadge = document.getElementById('goalRankBadge');
+      const elDistanceHud = document.getElementById('distanceHud');
+      const elSlowMoOverlay = document.getElementById('slowMoOverlay');
+
+      const elWinnerModal = document.getElementById('winnerModal');
+      const elModalBetTopic = document.getElementById('modalBetTopic');
+      const elModalRankSubtitle = document.getElementById('modalRankSubtitle');
+      const elModalWinnerBadge = document.getElementById('modalWinnerBadge');
+      const elModalWinnerName = document.getElementById('modalWinnerName');
+      const elModalWinnerMeta = document.getElementById('modalWinnerMeta');
+      const elModalRankingList = document.getElementById('modalRankingList');
+      const elToast = document.getElementById('toast');
+      const elHistorySection = document.getElementById('historySection');
+      const elHistoryList = document.getElementById('historyList');
+
+      let canvasW = 900;
+      let canvasH = 600;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      function resizeCanvas() {
+        const rect = stageContainer.getBoundingClientRect();
+        canvasW = Math.max(320, Math.floor(rect.width));
+        canvasH = Math.max(300, Math.floor(rect.height));
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(canvasW * dpr);
+        canvas.height = Math.floor(canvasH * dpr);
+        canvas.style.width = canvasW + 'px';
+        canvas.style.height = canvasH + 'px';
+
+        const mRect = miniCanvas.parentElement.getBoundingClientRect();
+        miniCanvas.width = Math.max(120, Math.floor(mRect.width * dpr));
+        miniCanvas.height = Math.max(16, Math.floor(mRect.height * dpr));
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+
+      function showToast(msg) {
+        elToast.textContent = msg;
+        elToast.classList.remove('hidden');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => elToast.classList.add('hidden'), 2000);
+      }
+
+      function setCommentary(text) {
+        elCommentaryText.textContent = text;
+      }
+
+      function getFinishX() {
+        return START_X + DISTANCES[state.distId].lengthPx;
+      }
+
+      function getTargetRankIndex() {
+        const n = Math.max(1, state.racers.length);
+        if (state.rankMode === 'first') return 1;
+        if (state.rankMode === 'last') return n;
+        return Math.max(1, Math.min(n, state.customRank));
+      }
+
+      function getTargetRankLabel() {
+        const idx = getTargetRankIndex();
+        if (state.rankMode === 'first') return '🥇 1등 당첨';
+        if (state.rankMode === 'last') return `💀 꼴찌 (${idx}등) 당첨`;
+        return `🎯 ${idx}등 당첨`;
+      }
+
+      function parseNames(raw) {
+        const items = raw.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+        return items.slice(0, 16);
+      }
+
+      // ============================================================
+      // 5. TRACK & OBSTACLE GENERATION
+      // ============================================================
+      function buildRace(shuffle = false) {
+        const theme = TRACK_THEMES[state.trackId];
+        const dist = DISTANCES[state.distId];
+        const finishX = START_X + dist.lengthPx;
+
+        let names = parseNames(elNamesInput.value);
+        if (names.length < 2) {
+          names = ['참가자A', '참가자B'];
+        }
+        if (shuffle) {
+          for (let i = names.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [names[i], names[j]] = [names[j], names[i]];
+          }
+        }
+
+        state.finishedOrder = [];
+        state.winnerRacer = null;
+        state.particles = [];
+        state.confetti = [];
+        state.lightningBolts = [];
+        state.floatingTexts = [];
+        state.simTime = 0;
+        state.timeScale = 1;
+        state.slowMoActive = false;
+        state.chaosCooldown = 0;
+        state.autoChaosTimer = 5.5;
+        state.screenShake = 0;
+
+        const laneCount = names.length;
+        state.racers = names.map((name, idx) => ({
+          id: idx + 1,
+          lane: idx,
+          visualLane: idx,
+          targetLane: idx,
+          name,
+          color: RACER_COLORS[idx % RACER_COLORS.length],
+          coat: HORSE_COATS[idx % HORSE_COATS.length],
+          x: START_X,
+          speed: 0,
+          baseSpeed: 245 + (Math.random() - 0.5) * 14,
+          staminaWavePhase: Math.random() * Math.PI * 2,
+          staminaWaveFreq: 1.1 + Math.random() * 0.9,
+          gallopPhase: Math.random() * Math.PI * 2,
+
+          // Status timers
+          boostTimer: 0,
+          slowTimer: 0,
+          shieldTimer: 0,
+          stunTimer: 0,
+          jumpTimer: 0,
+          blockedTimer: 0,
+          dodgeCooldown: 0,
+
+          // Skill gauge (0..100)
+          skillCharge: 20 + Math.random() * 45,
+          lastSkillIcon: '',
+          lastSkillTimer: 0,
+
+          finished: false,
+          finishRank: 0,
+          finishTime: 0
+        }));
+
+        // Generate procedural track obstacles across lanes
+        const obstacles = [];
+        const zoneStart = START_X + 360;
+        const zoneEnd = finishX - 280;
+        const segmentStep = 270;
+
+        for (let x = zoneStart; x < zoneEnd; x += segmentStep) {
+          // Decide how many lanes get an obstacle in this column
+          const density = Math.min(laneCount, Math.max(2, Math.round(laneCount * 0.62)));
+          const chosenLanes = new Set();
+          while (chosenLanes.size < density) {
+            chosenLanes.add(Math.floor(Math.random() * laneCount));
+          }
+
+          chosenLanes.forEach(lane => {
+            const roll = Math.random();
+            const mudW = 0.34 * theme.mudRate;
+            const gateW = 0.24 * theme.blockRate;
+            const barW = 0.20 * theme.blockRate;
+            const boostW = 0.22 * theme.boostRate;
+            const totalW = mudW + gateW + barW + boostW;
+            const r = roll * totalW;
+
+            const jitterX = (Math.random() - 0.5) * 95;
+            const ox = Math.max(zoneStart, Math.min(zoneEnd, x + jitterX));
+
+            if (r < mudW) {
+              // Slow Pad (Mud / Quicksand / Gravity Zone)
+              obstacles.push({
+                type: 'slow',
+                lane,
+                x: ox,
+                w: 115 + Math.random() * 75,
+                triggeredBy: new Set()
+              });
+            } else if (r < mudW + gateW) {
+              // Opening/Closing Roadblock Gate (길이 막혔다 열림!)
+              obstacles.push({
+                type: 'gate',
+                lane,
+                x: ox,
+                w: 24,
+                period: 2.6 + Math.random() * 1.8,
+                phase: Math.random() * Math.PI * 2,
+                closed: false
+              });
+            } else if (r < mudW + gateW + barW) {
+              // Fixed Barricade (충돌 시 멈칫하거나 레인 우회 필요)
+              obstacles.push({
+                type: 'barricade',
+                lane,
+                x: ox,
+                w: 28,
+                hitBy: new Set()
+              });
+            } else {
+              // Speed Boost Pad
+              obstacles.push({
+                type: 'boost',
+                lane,
+                x: ox,
+                w: 95,
+                triggeredBy: new Set()
+              });
+            }
+          });
+        }
+
+        state.obstacles = obstacles;
+        state.camZoom = 1;
+        state.camX = START_X - canvasW * 0.5;
+
+        updateUiState();
+        updateLeaderboardUI(true);
+        setCommentary(`${theme.name} (${dist.label}) 출발 준비 완료! ${laneCount}마리가 게이트에 섰습니다.`);
+      }
+
+      function updateUiState() {
+        const count = state.racers.length;
+        elRacerCountBadge.textContent = `${count}마리 출전`;
+        elGoalRankBadge.textContent = `목표: ${getTargetRankIndex()}등`;
+        elHeaderBetBadge.textContent = state.betTitle || '🎯 경마 내기';
+        elDistanceHud.textContent = `0 / ${DISTANCES[state.distId].label}`;
+
+        if (state.phase === 'idle') {
+          elStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+          elStatusText.textContent = '출발 대기';
+          elBtnStartText.textContent = '게이트 오픈! 경주 시작';
+          elBtnStart.disabled = false;
+          elBtnChaos.disabled = true;
+          elRaceControls.classList.add('hidden');
+          elSlowMoOverlay.classList.add('hidden');
+        } else if (state.phase === 'running') {
+          elStatusDot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+          elStatusText.textContent = '경주 진행 중';
+          elBtnStartText.textContent = '경주 진행 중...';
+          elBtnStart.disabled = true;
+          elBtnChaos.disabled = state.chaosCooldown > 0;
+          elRaceControls.classList.remove('hidden');
+        } else {
+          elStatusDot.className = 'w-2 h-2 rounded-full bg-fuchsia-400';
+          elStatusText.textContent = '결과 확정';
+          elBtnStartText.textContent = '다시 경주하기!';
+          elBtnStart.disabled = false;
+          elBtnChaos.disabled = true;
+          elRaceControls.classList.add('hidden');
+          elSlowMoOverlay.classList.add('hidden');
+        }
+      }
+
+      function renderHistory() {
+        if (state.history.length === 0) {
+          elHistorySection.classList.add('hidden');
+          return;
+        }
+        elHistorySection.classList.remove('hidden');
+        elHistoryList.innerHTML = state.history.map(h => `
+          <div class="flex items-center justify-between px-2 py-1 rounded-lg bg-slate-900/70 border border-slate-800 text-[11px]">
+            <div class="truncate pr-2">
+              <span class="font-bold text-amber-300">${escapeHtml(h.winner)}</span>
+              <span class="text-slate-400 ml-1">${escapeHtml(h.bet)}</span>
+            </div>
+            <span class="text-[10px] text-slate-500 shrink-0">${escapeHtml(h.rank)}</span>
+          </div>
+        `).join('');
+      }
+
+      // ============================================================
+      // 6. SKILL ACTIVATION & EFFECTS
+      // ============================================================
+      function addFloatingText(x, laneY, text, color = '#ffffff') {
+        state.floatingTexts.push({ x, y: laneY - 26, text, color, life: 1.35, maxLife: 1.35 });
+      }
+
+      function spawnParticles(x, y, color, count = 8, speed = 130) {
+        for (let i = 0; i < count; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const s = (0.3 + Math.random() * 0.7) * speed;
+          state.particles.push({
+            x, y,
+            vx: Math.cos(a) * s - 40,
+            vy: Math.sin(a) * s - 25,
+            r: 2 + Math.random() * 2.5,
+            color,
+            life: 0.35 + Math.random() * 0.3,
+            maxLife: 0.65
+          });
+        }
+      }
+
+      function spawnConfetti(x, y) {
+        const cols = ['#fbbf24', '#34d399', '#38bdf8', '#f43f5e', '#a855f7', '#ffffff'];
+        for (let i = 0; i < 80; i++) {
+          const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+          const sp = 180 + Math.random() * 440;
+          state.confetti.push({
+            x, y,
+            vx: Math.cos(a) * sp,
+            vy: Math.sin(a) * sp,
+            size: 5 + Math.random() * 5,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 12,
+            color: cols[i % cols.length],
+            life: 2.2 + Math.random() * 1.4
+          });
+        }
+      }
+
+      function getLaneMetrics() {
+        const topPad = 76;
+        const bottomPad = 82;
+        const usableH = Math.max(180, canvasH - topPad - bottomPad);
+        const laneCount = Math.max(1, state.racers.length);
+        const laneH = usableH / laneCount;
+        return { topPad, bottomPad, usableH, laneH, laneCount };
+      }
+
+      function laneToY(laneFloat) {
+        const { topPad, laneH } = getLaneMetrics();
+        return topPad + (laneFloat + 0.5) * laneH;
+      }
+
+      function activateRandomSkill(racer) {
+        const sorted = getSortedRacers();
+        const myRank = sorted.indexOf(racer) + 1;
+
+        // Weighted skill selection for dramatic comebacks
+        let pool = SKILLS.slice();
+        if (myRank === 1) {
+          // 1등은 선두 저격 대신 방어/부스트/바나나 선호
+          pool = SKILLS.filter(s => s.id !== 'zap');
+        } else if (myRank >= Math.ceil(state.racers.length * 0.6)) {
+          // 하위권은 스퍼트, 선두 저격, 슈퍼 점프 확률 보정
+          pool.push(SKILLS[0], SKILLS[2], SKILLS[3]);
+        }
+
+        const skill = pool[Math.floor(Math.random() * pool.length)];
+        racer.lastSkillIcon = skill.icon;
+        racer.lastSkillTimer = 2.0;
+        const ry = laneToY(racer.visualLane);
+
+        if (skill.id === 'dash') {
+          racer.boostTimer = Math.max(racer.boostTimer, 2.2);
+          racer.slowTimer = 0;
+          audio.playBoost();
+          spawnParticles(racer.x - 16, ry, '#f97316', 14, 180);
+          addFloatingText(racer.x, ry, `🚀 ${skill.name}!`, '#fb923c');
+          setCommentary(`🚀 [${racer.name}] 막판 스퍼트 발동! 폭발적으로 치고 나갑니다!`);
+        } else if (skill.id === 'shield') {
+          racer.shieldTimer = 3.8;
+          racer.slowTimer = 0;
+          racer.stunTimer = 0;
+          audio.playBoost();
+          spawnParticles(racer.x, ry, '#38bdf8', 12, 140);
+          addFloatingText(racer.x, ry, `🛡️ ${skill.name}!`, '#38bdf8');
+          setCommentary(`🛡️ [${racer.name}] 철벽 가드 전개! 모든 장애물을 무시합니다!`);
+        } else if (skill.id === 'zap') {
+          const leader = sorted.find(r => !r.finished && r !== racer);
+          if (leader) {
+            const ly = laneToY(leader.visualLane);
+            state.lightningBolts.push({ x: leader.x, y: ly, life: 0.45 });
+            audio.playZap();
+            if (leader.shieldTimer > 0) {
+              addFloatingText(leader.x, ly, '🛡️ 번개 방어!', '#38bdf8');
+              setCommentary(`⚡ [${racer.name}]의 번개를 [${leader.name}]가 철벽 가드로 막아냈습니다!`);
+            } else {
+              leader.stunTimer = Math.max(leader.stunTimer, 1.15);
+              leader.slowTimer = Math.max(leader.slowTimer, 1.6);
+              leader.boostTimer = 0;
+              state.screenShake = Math.max(state.screenShake, 7);
+              spawnParticles(leader.x, ly, '#facc15', 16, 200);
+              addFloatingText(leader.x, ly, '⚡ 찌릿!', '#facc15');
+              setCommentary(`⚡ [${racer.name}] 선두 저격! 1위 [${leader.name}]가 번개를 맞고 주춤합니다!`);
+            }
+          }
+        } else if (skill.id === 'jump') {
+          racer.jumpTimer = 1.6;
+          racer.boostTimer = Math.max(racer.boostTimer, 1.2);
+          racer.blockedTimer = 0;
+          audio.playBoost();
+          spawnParticles(racer.x, ry, '#34d399', 10, 140);
+          addFloatingText(racer.x, ry, `🦘 ${skill.name}!`, '#34d399');
+          setCommentary(`🦘 [${racer.name}] 슈퍼 점프! 앞의 장애물을 훌쩍 뛰어넘습니다!`);
+        } else if (skill.id === 'gust') {
+          racer.boostTimer = Math.max(racer.boostTimer, 1.4);
+          let hitCount = 0;
+          for (const other of state.racers) {
+            if (other === racer || other.finished) continue;
+            if (Math.abs(other.x - racer.x) < 170 && Math.abs(other.visualLane - racer.visualLane) <= 2.2) {
+              if (other.shieldTimer <= 0) {
+                other.slowTimer = Math.max(other.slowTimer, 1.5);
+                other.x = Math.max(START_X, other.x - 28);
+                hitCount++;
+                addFloatingText(other.x, laneToY(other.visualLane), '🌪️ 밀림!', '#c084fc');
+              }
+            }
+          }
+          audio.playBonk();
+          spawnParticles(racer.x, ry, '#a855f7', 16, 200);
+          addFloatingText(racer.x, ry, '🌪️ 돌풍!', '#c084fc');
+          setCommentary(`🌪️ [${racer.name}] 돌풍 밀치기! ${hitCount > 0 ? `주변 ${hitCount}명이 뒤로 밀려납니다!` : '시원하게 가속합니다!'}`);
+        } else if (skill.id === 'banana') {
+          // Drop banana slow trap behind racer
+          state.obstacles.push({
+            type: 'banana',
+            lane: Math.round(racer.visualLane),
+            x: Math.max(START_X + 60, racer.x - 45),
+            w: 32,
+            ownerId: racer.id,
+            used: false
+          });
+          audio.playSlow();
+          addFloatingText(racer.x, ry, '🍌 함정 투척!', '#fde047');
+          setCommentary(`🍌 [${racer.name}] 뒤에 바나나 함정을 뿌렸습니다! 뒤따르는 주자 조심!`);
+        }
+      }
+
+      function triggerChaosEvent(isAuto = false) {
+        if (state.phase !== 'running') return;
+        if (!isAuto && state.chaosCooldown > 0) return;
+        if (!isAuto) audio.init();
+        state.chaosCooldown = isAuto ? Math.max(state.chaosCooldown, 2.0) : 4.5;
+        state.autoChaosTimer = 5.5 + Math.random() * 2.0;
+        state.screenShake = 10;
+
+        const tag = isAuto ? '[정기 돌발 변수]' : '[돌발 변수]';
+        const roll = Math.random();
+        if (roll < 0.27) {
+          // Toggle all gates immediately!
+          for (const obs of state.obstacles) {
+            if (obs.type === 'gate') obs.phase += Math.PI;
+          }
+          audio.playBonk();
+          setCommentary(`🚨 ${tag} 트랙의 모든 차단 게이트가 갑자기 반전되었습니다!`);
+        } else if (roll < 0.54) {
+          // Drop sudden rock barricades ahead of top 3 racers!
+          const sorted = getSortedRacers().filter(r => !r.finished);
+          const finishX = getFinishX();
+          sorted.slice(0, 3).forEach(r => {
+            if (r.x + 210 < finishX - 100) {
+              state.obstacles.push({
+                type: 'barricade',
+                lane: Math.round(r.visualLane),
+                x: r.x + 190 + Math.random() * 50,
+                w: 28,
+                hitBy: new Set()
+              });
+            }
+          });
+          audio.playBonk();
+          setCommentary(`🪨 ${tag} 선두권 앞에 갑자기 바리케이드가 떨어졌습니다!`);
+        } else if (roll < 0.78) {
+          // Sudden mud storm ahead of leading pack!
+          const sorted = getSortedRacers().filter(r => !r.finished);
+          const finishX = getFinishX();
+          sorted.slice(0, Math.min(4, sorted.length)).forEach(r => {
+            if (r.x + 170 < finishX - 140) {
+              state.obstacles.push({
+                type: 'slow',
+                lane: Math.round(r.visualLane),
+                x: r.x + 145 + Math.random() * 40,
+                w: 120,
+                triggeredBy: new Set()
+              });
+            }
+          });
+          audio.playSlow();
+          setCommentary(`🌧️ ${tag} 갑작스러운 폭우! 선두권 앞 트랙이 진흙탕으로 변했습니다!`);
+        } else {
+          // Random tailwind boost for bottom half!
+          const sorted = getSortedRacers().filter(r => !r.finished);
+          const half = Math.floor(sorted.length / 2);
+          sorted.slice(half).forEach(r => {
+            r.boostTimer = Math.max(r.boostTimer, 2.0);
+            addFloatingText(r.x, laneToY(r.visualLane), '💨 역전 순풍!', '#34d399');
+          });
+          audio.playBoost();
+          setCommentary(`💨 ${tag} 하위권 주자들에게 강력한 역전 순풍이 불어옵니다!`);
+        }
+
+        elBtnChaos.disabled = state.chaosCooldown > 0;
+        elBtnChaosFloat.disabled = state.chaosCooldown > 0;
+      }
+
+      // ============================================================
+      // 7. SIMULATION STEP
+      // ============================================================
+      function stepSimulation(dt) {
+        const theme = TRACK_THEMES[state.trackId];
+        const finishX = getFinishX();
+        const laneCount = state.racers.length;
+
+        state.simTime += dt;
+
+        if (state.chaosCooldown > 0) {
+          state.chaosCooldown = Math.max(0, state.chaosCooldown - dt);
+        }
+        if (state.phase === 'running') {
+          if (state.autoChaosEnabled && !state.slowMoActive) {
+            state.autoChaosTimer -= dt;
+            if (state.autoChaosTimer <= 0) {
+              triggerChaosEvent(true);
+            }
+          }
+          elBtnChaos.disabled = state.chaosCooldown > 0;
+          elBtnChaosFloat.disabled = state.chaosCooldown > 0;
+          if (state.chaosCooldown > 0) {
+            elChaosFloatLabel.textContent = `돌발 변수 (${Math.ceil(state.chaosCooldown)}s)`;
+          } else if (state.autoChaosEnabled) {
+            elChaosFloatLabel.textContent = `돌발 변수 (자동 ${Math.max(1, Math.ceil(state.autoChaosTimer))}s)`;
+          } else {
+            elChaosFloatLabel.textContent = '돌발 변수!';
+          }
+        }
+        if (state.screenShake > 0) {
+          state.screenShake = Math.max(0, state.screenShake - dt * 24);
+        }
+
+        // Update opening/closing gates
+        for (const obs of state.obstacles) {
+          if (obs.type === 'gate') {
+            obs.closed = Math.sin(state.simTime * (Math.PI * 2 / obs.period) + obs.phase) > 0.05;
+          }
+        }
+
+        // Update racers
+        let anyRunning = false;
+        for (const r of state.racers) {
+          if (r.finished) {
+            // Coast gently past finish line
+            r.speed *= Math.pow(0.25, dt);
+            r.x += r.speed * dt;
+            r.gallopPhase += dt * (r.speed * 0.03);
+            continue;
+          }
+
+          anyRunning = true;
+
+          // Decay status timers
+          if (r.boostTimer > 0) r.boostTimer = Math.max(0, r.boostTimer - dt);
+          if (r.slowTimer > 0) r.slowTimer = Math.max(0, r.slowTimer - dt);
+          if (r.shieldTimer > 0) r.shieldTimer = Math.max(0, r.shieldTimer - dt);
+          if (r.stunTimer > 0) r.stunTimer = Math.max(0, r.stunTimer - dt);
+          if (r.jumpTimer > 0) r.jumpTimer = Math.max(0, r.jumpTimer - dt);
+          if (r.blockedTimer > 0) r.blockedTimer = Math.max(0, r.blockedTimer - dt);
+          if (r.dodgeCooldown > 0) r.dodgeCooldown = Math.max(0, r.dodgeCooldown - dt);
+          if (r.lastSkillTimer > 0) r.lastSkillTimer = Math.max(0, r.lastSkillTimer - dt);
+
+          // Skill charge & auto-activation
+          if (state.skillsEnabled) {
+            r.skillCharge += dt * (11.5 + Math.random() * 5) * theme.skillRate;
+            if (r.skillCharge >= 100 && r.x > START_X + 200 && r.x < finishX - 180) {
+              r.skillCharge = 0;
+              activateRandomSkill(r);
+            }
+          }
+
+          // Smooth lane transition (for dodging barricades)
+          r.visualLane += (r.targetLane - r.visualLane) * Math.min(1, dt * 8);
+          if (Math.abs(r.targetLane - r.lane) > 0.05 && r.dodgeCooldown <= 0) {
+            // Return toward home lane gradually after passing obstacle
+            r.targetLane = r.lane;
+          }
+
+          // Compute target speed
+          const wave = Math.sin(state.simTime * r.staminaWaveFreq + r.staminaWavePhase) * 34;
+          const microNoise = (Math.random() - 0.5) * 28;
+          let targetSpeed = r.baseSpeed + wave + microNoise;
+
+          // Rubber-banding subtly keeps pack exciting without ruining fairness
+          const leaderX = Math.max(...state.racers.map(o => o.x));
+          const gap = leaderX - r.x;
+          if (gap > 380) targetSpeed += Math.min(45, (gap - 380) * 0.08);
+
+          // Check obstacles in current lane
+          const currentLaneIdx = Math.round(r.visualLane);
+          let inSlowZone = false;
+          let isBlocked = false;
+
+          for (const obs of state.obstacles) {
+            if (obs.lane !== currentLaneIdx) continue;
+
+            if (obs.type === 'slow') {
+              if (r.x > obs.x - 10 && r.x < obs.x + obs.w + 10) {
+                if (r.shieldTimer <= 0 && r.jumpTimer <= 0) {
+                  inSlowZone = true;
+                  if (!obs.triggeredBy.has(r.id)) {
+                    obs.triggeredBy.add(r.id);
+                    audio.playSlow();
+                    addFloatingText(r.x, laneToY(r.visualLane), `🐌 ${theme.slowLabel}!`, '#f59e0b');
+                  }
+                }
+              }
+            } else if (obs.type === 'boost') {
+              if (r.x > obs.x - 10 && r.x < obs.x + obs.w && !obs.triggeredBy.has(r.id)) {
+                obs.triggeredBy.add(r.id);
+                r.boostTimer = Math.max(r.boostTimer, 1.35);
+                r.slowTimer = 0;
+                audio.playBoost();
+                spawnParticles(r.x, laneToY(r.visualLane), theme.boostColor, 10, 170);
+                addFloatingText(r.x, laneToY(r.visualLane), '⚡ 터보!', '#22d3ee');
+              }
+            } else if (obs.type === 'gate') {
+              // Closed gate physically blocks the lane!
+              if (obs.closed && r.shieldTimer <= 0 && r.jumpTimer <= 0) {
+                if (r.x + 22 >= obs.x && r.x <= obs.x + obs.w + 8) {
+                  isBlocked = true;
+                  r.x = Math.min(r.x, obs.x - 22);
+                  if (r.blockedTimer <= 0) {
+                    audio.playBonk();
+                    addFloatingText(r.x, laneToY(r.visualLane), '🚧 길 막힘!', '#f43f5e');
+                    setCommentary(`🚧 [${racerNameSafe(r)}] 닫힌 차단기에 막혀 대기 중!`);
+                  }
+                  r.blockedTimer = 0.25;
+                }
+              }
+            } else if (obs.type === 'barricade') {
+              // Approaching barricade: chance to dodge to adjacent lane or bonk!
+              if (r.x + 75 > obs.x && r.x < obs.x && r.dodgeCooldown <= 0 && r.shieldTimer <= 0 && r.jumpTimer <= 0) {
+                if (Math.random() < 0.52) {
+                  const dir = (currentLaneIdx === 0) ? 1 : (currentLaneIdx === laneCount - 1 ? -1 : (Math.random() < 0.5 ? -1 : 1));
+                  r.targetLane = Math.max(0, Math.min(laneCount - 1, currentLaneIdx + dir));
+                  r.dodgeCooldown = 1.25;
+                }
+              }
+              if (r.x + 20 >= obs.x && r.x <= obs.x + obs.w && !obs.hitBy.has(r.id)) {
+                obs.hitBy.add(r.id);
+                if (r.shieldTimer <= 0 && r.jumpTimer <= 0) {
+                  r.stunTimer = Math.max(r.stunTimer, 0.85);
+                  r.speed = 30;
+                  audio.playBonk();
+                  spawnParticles(obs.x, laneToY(r.visualLane), '#fb923c', 12, 160);
+                  addFloatingText(r.x, laneToY(r.visualLane), '💥 쿵! 막힘', '#fb923c');
+                  setCommentary(`💥 [${r.name}] 바리케이드에 정면 충돌! 잠시 주춤합니다!`);
+                } else {
+                  addFloatingText(r.x, laneToY(r.visualLane), '✨ 돌파!', '#34d399');
+                }
+              }
+            } else if (obs.type === 'banana' && !obs.used && obs.ownerId !== r.id) {
+              if (Math.abs(r.x - obs.x) < 22) {
+                obs.used = true;
+                if (r.shieldTimer <= 0 && r.jumpTimer <= 0) {
+                  r.stunTimer = Math.max(r.stunTimer, 0.75);
+                  r.slowTimer = Math.max(r.slowTimer, 1.4);
+                  audio.playSlow();
+                  addFloatingText(r.x, laneToY(r.visualLane), '🍌 미끄덩!', '#fde047');
+                  setCommentary(`🍌 [${r.name}] 바나나 껍질을 밟고 미끄러졌습니다!`);
+                }
+              }
+            }
+          }
+
+          // Apply modifiers
+          if (r.boostTimer > 0) targetSpeed *= 1.52;
+          if (inSlowZone) {
+            targetSpeed *= 0.42;
+            if (Math.random() < 0.35) spawnParticles(r.x - 10, laneToY(r.visualLane) + 8, theme.slowBorder, 1, 55);
+          }
+          if (r.slowTimer > 0) targetSpeed *= 0.58;
+          if (r.stunTimer > 0) targetSpeed *= 0.22;
+          if (isBlocked) targetSpeed = 0;
+
+          // Smooth acceleration
+          r.speed += (targetSpeed - r.speed) * Math.min(1, dt * 6.5);
+          if (isBlocked) r.speed = 0;
+          r.x += r.speed * dt;
+          r.gallopPhase += dt * (4 + r.speed * 0.042);
+
+          // Dust / Boost trail particles
+          if (r.speed > 180 && Math.random() < (r.boostTimer > 0 ? 0.65 : 0.16)) {
+            spawnParticles(
+              r.x - 20,
+              laneToY(r.visualLane) + 10,
+              r.boostTimer > 0 ? '#fb923c' : 'rgba(226,232,240,0.45)',
+              1,
+              r.boostTimer > 0 ? 110 : 45
+            );
+          }
+
+          // Check Finish Line
+          if (r.x >= finishX) {
+            r.finished = true;
+            r.finishTime = state.simTime;
+            state.finishedOrder.push(r);
+            r.finishRank = state.finishedOrder.length;
+
+            const targetIdx = getTargetRankIndex();
+            if (r.finishRank === targetIdx) {
+              state.winnerRacer = r;
+              audio.playFanfare();
+              spawnConfetti(r.x, laneToY(r.visualLane));
+              onWinnerDecided(r);
+            } else {
+              audio.playBoost();
+              setCommentary(`🏁 [${r.name}] ${r.finishRank}등으로 결승선 통과!`);
+            }
+          }
+        }
+
+        if (anyRunning && state.phase === 'running') {
+          audio.playHoofBeat();
+        }
+
+        // Update particles, confetti, lightning, floating texts
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 160 * dt; p.life -= dt;
+          if (p.life <= 0) state.particles.splice(i, 1);
+        }
+        for (let i = state.confetti.length - 1; i >= 0; i--) {
+          const c = state.confetti[i];
+          c.x += c.vx * dt; c.y += c.vy * dt; c.vy += 320 * dt; c.rot += c.vrot * dt; c.life -= dt;
+          if (c.life <= 0) state.confetti.splice(i, 1);
+        }
+        for (let i = state.lightningBolts.length - 1; i >= 0; i--) {
+          state.lightningBolts[i].life -= dt;
+          if (state.lightningBolts[i].life <= 0) state.lightningBolts.splice(i, 1);
+        }
+        for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+          const ft = state.floatingTexts[i];
+          ft.y -= 28 * dt; ft.life -= dt;
+          if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+        }
+      }
+
+      function racerNameSafe(r) { return r ? r.name : ''; }
+
+      function getSortedRacers() {
+        const fin = state.finishedOrder.slice();
+        const active = state.racers.filter(r => !r.finished).sort((a, b) => b.x - a.x);
+        return fin.concat(active);
+      }
+
+      function getTrackedRacer() {
+        if (state.racers.length === 0) return null;
+        const sorted = getSortedRacers();
+        return sorted[0] || state.racers[0];
+      }
+
+      function onWinnerDecided(winner) {
+        state.phase = 'finished';
+        state.slowMoActive = false;
+        state.timeScale = 1;
+        state.fastForward = false;
+
+        const rankLabel = getTargetRankLabel();
+        const theme = TRACK_THEMES[state.trackId];
+        const dist = DISTANCES[state.distId];
+
+        state.history.unshift({
+          winner: winner.name,
+          bet: state.betTitle || '경마 내기',
+          rank: `${winner.finishRank}등`
+        });
+        state.history = state.history.slice(0, 8);
+        saveHistory();
+        renderHistory();
+        updateUiState();
+        updateLeaderboardUI(true);
+        setCommentary(`🏆 [${winner.name}] ${rankLabel} 확정! (${winner.finishTime.toFixed(2)}초)`);
+
+        elModalBetTopic.textContent = state.betTitle || '🎯 경마 내기 결과';
+        elModalRankSubtitle.textContent = `${rankLabel} 확정!`;
+        elModalWinnerBadge.style.background = `radial-gradient(circle at 30% 30%, #ffffffaa, ${winner.color})`;
+        elModalWinnerName.textContent = winner.name;
+        elModalWinnerMeta.textContent = `기록 ${winner.finishTime.toFixed(2)}초 · ${theme.name} (${dist.label})`;
+
+        const sorted = getSortedRacers();
+        elModalRankingList.innerHTML = sorted.map((r, idx) => {
+          const rk = idx + 1;
+          const isW = r === winner;
+          return `
+            <div class="flex items-center justify-between px-2 py-1 rounded ${isW ? 'bg-amber-500/20 text-amber-200 font-bold border border-amber-400/40' : 'text-slate-300'}">
+              <div class="flex items-center gap-2 truncate">
+                <span class="w-5 text-center text-[11px] font-bold">${rk}</span>
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${r.color}"></span>
+                <span class="truncate">${escapeHtml(r.name)}</span>
+              </div>
+              <span class="text-[10px] ${r.finished ? 'text-emerald-300' : 'text-slate-500'}">
+                ${r.finished ? r.finishTime.toFixed(2) + 's' : Math.round(((r.x - START_X) / dist.lengthPx) * dist.meters) + 'm'}
+              </span>
+            </div>
+          `;
+        }).join('');
+
+        setTimeout(() => {
+          if (state.phase === 'finished') {
+            elWinnerModal.classList.remove('hidden');
+          }
+        }, 750);
+      }
+
+      // ============================================================
+      // 8. CAMERA, LEADERBOARD & RENDERING
+      // ============================================================
+      let lastLbUpdate = -1000;
+      function updateLeaderboardUI(force = false) {
+        const now = performance.now();
+        if (!force && now - lastLbUpdate < 110) return;
+        lastLbUpdate = now;
+
+        const sorted = getSortedRacers();
+        const targetIdx = getTargetRankIndex();
+        const dist = DISTANCES[state.distId];
+
+        const leader = sorted[0];
+        if (leader) {
+          const m = Math.max(0, Math.min(dist.meters, Math.round(((leader.x - START_X) / dist.lengthPx) * dist.meters)));
+          elDistanceHud.textContent = `${m} / ${dist.label}`;
+        }
+
+        elLeaderboardList.innerHTML = sorted.slice(0, 12).map((r, i) => {
+          const rank = i + 1;
+          const isT = rank === targetIdx;
+          const medal = rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : rank));
+          const statusIcon = r.finished ? '🏁' : (r.boostTimer > 0 ? '🔥' : (r.blockedTimer > 0 ? '🚧' : (r.stunTimer > 0 ? '⚡' : (r.slowTimer > 0 ? '🐌' : ''))));
+          return `
+            <div class="flex items-center justify-between px-2 py-1 rounded-lg ${isT ? 'bg-amber-500/20 border border-amber-400/50' : 'bg-slate-900/55 border border-transparent'}">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="w-4 text-center text-[10px] font-bold ${isT ? 'text-amber-300' : 'text-slate-400'}">${medal}</span>
+                <span class="w-2.5 h-2.5 rounded-full shrink-0 border border-white/50" style="background:${r.color}"></span>
+                <span class="truncate text-[11px] font-semibold ${r.finished ? 'text-white' : 'text-slate-200'}">${escapeHtml(r.name)}</span>
+              </div>
+              <span class="text-[11px] shrink-0 ml-1">${statusIcon}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function updateCamera(realDt) {
+        const tracked = getTrackedRacer();
+        const finishX = getFinishX();
+
+        // Slow motion check near finish line
+        let wantSlowMo = false;
+        if (state.phase === 'running' && state.slowMoEnabled && tracked && !tracked.finished) {
+          const targetIdx = getTargetRankIndex();
+          const needOne = state.finishedOrder.length === targetIdx - 1;
+          if (needOne && tracked.x > finishX - 240 && tracked.x < finishX) {
+            wantSlowMo = true;
+          }
+        }
+
+        state.slowMoActive = wantSlowMo;
+        if (wantSlowMo) {
+          state.timeScale += (0.25 - state.timeScale) * Math.min(1, realDt * 10);
+          elSlowMoOverlay.classList.remove('hidden');
+        } else {
+          const desired = state.fastForward ? 2.25 : 1.0;
+          state.timeScale += (desired - state.timeScale) * Math.min(1, realDt * 12);
+          elSlowMoOverlay.classList.add('hidden');
+        }
+
+        const targetZoom = wantSlowMo ? 1.24 : 1.0;
+        state.camZoom += (targetZoom - state.camZoom) * Math.min(1, realDt * 8);
+        const focusX = tracked ? tracked.x : START_X;
+        const desiredCamX = focusX - (canvasW * 0.5) / state.camZoom;
+        if (state.phase === 'idle') {
+          state.camX = desiredCamX;
+        } else {
+          // Lock tightly to leader at center while smoothing brief lead swaps
+          state.camX += (desiredCamX - state.camX) * Math.min(1, realDt * 18);
+        }
+      }
+
+      function drawHorse(ctx, r, y, laneH) {
+        const scale = Math.max(0.62, Math.min(1.05, laneH / 56));
+        const jumpArc = r.jumpTimer > 0 ? Math.sin((r.jumpTimer / 1.6) * Math.PI) * 28 : 0;
+        const bob = state.phase === 'running' && r.speed > 15 ? Math.abs(Math.sin(r.gallopPhase)) * 4.5 * scale : 0;
+
+        ctx.save();
+        ctx.translate(r.x, y - bob - jumpArc);
+
+        // Shadow on ground
+        ctx.fillStyle = 'rgba(0,0,0,0.38)';
+        ctx.beginPath();
+        ctx.ellipse(0, 14 * scale + bob + jumpArc, 20 * scale, 5.5 * scale, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Shield Aura
+        if (r.shieldTimer > 0) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(0, -2 * scale, 27 * scale, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // Boost flame trail behind horse
+        if (r.boostTimer > 0) {
+          ctx.fillStyle = 'rgba(249, 115, 22, 0.78)';
+          ctx.beginPath();
+          ctx.moveTo(-18 * scale, -4 * scale);
+          ctx.lineTo(-42 * scale - Math.random() * 14, 0);
+          ctx.lineTo(-18 * scale, 6 * scale);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        ctx.scale(scale, scale);
+
+        // Animated legs
+        const legSwing = state.phase === 'running' && r.speed > 10 ? Math.sin(r.gallopPhase) * 9 : 0;
+        ctx.strokeStyle = r.coat;
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = 'round';
+        // Back legs
+        ctx.beginPath();
+        ctx.moveTo(-10, 4); ctx.lineTo(-12 - legSwing, 15);
+        ctx.moveTo(-6, 4); ctx.lineTo(-8 + legSwing, 15);
+        // Front legs
+        ctx.moveTo(9, 4); ctx.lineTo(12 + legSwing, 15);
+        ctx.moveTo(6, 4); ctx.lineTo(8 - legSwing, 15);
+        ctx.stroke();
+
+        // Tail
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-15, -2);
+        ctx.quadraticCurveTo(-24, -4 + Math.sin(r.gallopPhase) * 3, -25, 4);
+        ctx.stroke();
+
+        // Horse Body
+        ctx.fillStyle = r.coat;
+        ctx.beginPath();
+        ctx.roundRect(-16, -8, 30, 14, 7);
+        ctx.fill();
+
+        // Saddle Cloth (Racer Color + Number)
+        ctx.fillStyle = r.color;
+        ctx.beginPath();
+        ctx.roundRect(-7, -8, 14, 11, 3);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        // Neck & Head
+        ctx.fillStyle = r.coat;
+        ctx.beginPath();
+        ctx.moveTo(9, -6);
+        ctx.lineTo(17, -17);
+        ctx.lineTo(25, -13);
+        ctx.lineTo(22, -7);
+        ctx.lineTo(14, -1);
+        ctx.closePath();
+        ctx.fill();
+
+        // Eye
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(19, -13, 1.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Jockey (Torso + Helmet in Racer Color)
+        ctx.fillStyle = r.color;
+        ctx.beginPath();
+        ctx.ellipse(-1, -13, 6, 4.5, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(4, -18, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+
+        // Stun stars if stunned
+        if (r.stunTimer > 0) {
+          ctx.font = '12px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('💫', 16, -24);
+        }
+
+        ctx.restore();
+
+        // Crisp Nameplate Tag above horse
+        const tagY = y - 24 * scale - bob - jumpArc;
+        ctx.save();
+        ctx.font = '800 11px Inter, sans-serif';
+        const label = `${r.id}. ${r.name.length > 7 ? r.name.slice(0, 6) + '…' : r.name}`;
+        const tw = ctx.measureText(label).width + 12;
+        ctx.fillStyle = r === state.winnerRacer ? 'rgba(251, 191, 36, 0.95)' : 'rgba(15, 23, 42, 0.86)';
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.roundRect(r.x - tw / 2, tagY - 14, tw, 17, 6);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = r === state.winnerRacer ? '#0f172a' : '#f8fafc';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, r.x, tagY - 5.5);
+        ctx.restore();
+      }
+
+      function renderScene() {
+        const theme = TRACK_THEMES[state.trackId];
+        const dist = DISTANCES[state.distId];
+        const finishX = START_X + dist.lengthPx;
+        const { topPad, bottomPad, laneH, laneCount } = getLaneMetrics();
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        // Background
+        ctx.fillStyle = theme.bgTop;
+        ctx.fillRect(0, 0, canvasW, canvasH);
+
+        const shakeX = state.screenShake > 0 ? (Math.random() - 0.5) * state.screenShake : 0;
+        const shakeY = state.screenShake > 0 ? (Math.random() - 0.5) * state.screenShake : 0;
+
+        ctx.save();
+        ctx.translate(shakeX, shakeY);
+        ctx.scale(state.camZoom, 1);
+        ctx.translate(-state.camX, 0);
+
+        const viewLeft = state.camX - 100;
+        const viewRight = state.camX + canvasW / state.camZoom + 120;
+
+        const trackLeft = START_X - 1200;
+        const trackSpan = (finishX + 1400) - trackLeft;
+
+        // Draw Lanes
+        for (let i = 0; i < laneCount; i++) {
+          const ly = topPad + i * laneH;
+          ctx.fillStyle = i % 2 === 0 ? theme.laneEven : theme.laneOdd;
+          ctx.fillRect(trackLeft, ly, trackSpan, laneH);
+
+          // Lane divider
+          ctx.strokeStyle = theme.lineColor;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(trackLeft, ly);
+          ctx.lineTo(finishX + 1400, ly);
+          ctx.stroke();
+
+          // Lane number watermark at start
+          ctx.fillStyle = 'rgba(255,255,255,0.2)';
+          ctx.font = '800 13px Inter, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(i + 1), START_X - 42, ly + laneH / 2);
+        }
+
+        // Top & Bottom Track Rails
+        ctx.fillStyle = theme.railColor;
+        ctx.fillRect(trackLeft, topPad - 5, trackSpan, 5);
+        ctx.fillRect(trackLeft, topPad + laneCount * laneH, trackSpan, 5);
+
+        // Distance Markers every 100m
+        const pxPer100m = (dist.lengthPx / dist.meters) * 100;
+        ctx.font = '700 11px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        for (let m = 100; m < dist.meters; m += 100) {
+          const mx = START_X + (m / 100) * pxPer100m;
+          if (mx < viewLeft || mx > viewRight) continue;
+          ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+          ctx.setLineDash([6, 6]);
+          ctx.beginPath();
+          ctx.moveTo(mx, topPad);
+          ctx.lineTo(mx, topPad + laneCount * laneH);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = 'rgba(226,232,240,0.65)';
+          ctx.fillText(`${m}m`, mx, topPad - 12);
+        }
+
+        // Start Gate Line
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(START_X + 20, topPad);
+        ctx.lineTo(START_X + 20, topPad + laneCount * laneH);
+        ctx.stroke();
+
+        // Finish Line Checkered Strip
+        const sq = 12;
+        const trackTotalH = laneCount * laneH;
+        for (let y = topPad; y < topPad + trackTotalH; y += sq) {
+          for (let c = 0; c < 2; c++) {
+            const light = ((Math.floor((y - topPad) / sq) + c) % 2) === 0;
+            ctx.fillStyle = light ? '#f8fafc' : '#0f172a';
+            ctx.fillRect(finishX + c * sq, y, sq, Math.min(sq, topPad + trackTotalH - y));
+          }
+        }
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '900 13px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🏁 FINISH', finishX + 12, topPad - 13);
+
+        // Draw Obstacles
+        for (const obs of state.obstacles) {
+          if (obs.x + obs.w < viewLeft || obs.x > viewRight) continue;
+          const ly = topPad + obs.lane * laneH;
+
+          if (obs.type === 'slow') {
+            // Mud / Slow Pad
+            ctx.fillStyle = theme.slowColor;
+            ctx.strokeStyle = theme.slowBorder;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(obs.x, ly + 5, obs.w, laneH - 10, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(255,255,255,0.55)';
+            ctx.font = '700 10px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`🐌 ${theme.slowLabel}`, obs.x + obs.w / 2, ly + laneH / 2);
+          } else if (obs.type === 'boost') {
+            // Turbo Boost Pad
+            ctx.fillStyle = 'rgba(6, 182, 212, 0.25)';
+            ctx.strokeStyle = theme.boostColor;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(obs.x, ly + 6, obs.w, laneH - 12, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = theme.boostColor;
+            ctx.font = '900 13px Inter, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('» » »', obs.x + obs.w / 2, ly + laneH / 2);
+          } else if (obs.type === 'gate') {
+            // Opening/Closing Roadblock Gate
+            if (obs.closed) {
+              ctx.fillStyle = '#e11d48';
+              ctx.fillRect(obs.x, ly + 3, 14, laneH - 6);
+              // Warning stripes
+              ctx.fillStyle = '#fde047';
+              for (let sy = ly + 5; sy < ly + laneH - 8; sy += 12) {
+                ctx.fillRect(obs.x + 2, sy, 10, 5);
+              }
+            } else {
+              // Open gate posts
+              ctx.fillStyle = '#22c55e';
+              ctx.fillRect(obs.x, ly + 2, 12, 6);
+              ctx.fillRect(obs.x, ly + laneH - 8, 12, 6);
+              ctx.strokeStyle = 'rgba(34, 197, 94, 0.3)';
+              ctx.setLineDash([4, 4]);
+              ctx.beginPath();
+              ctx.moveTo(obs.x + 6, ly + 8);
+              ctx.lineTo(obs.x + 6, ly + laneH - 8);
+              ctx.stroke();
+              ctx.setLineDash([]);
+            }
+          } else if (obs.type === 'barricade') {
+            ctx.fillStyle = '#ea580c';
+            ctx.strokeStyle = '#fed7aa';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(obs.x, ly + laneH * 0.18, 20, laneH * 0.64, 4);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#fff';
+            ctx.font = '12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🚧', obs.x + 10, ly + laneH / 2);
+          } else if (obs.type === 'banana' && !obs.used) {
+            ctx.font = '18px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🍌', obs.x, ly + laneH / 2);
+          }
+        }
+
+        // Draw Lightning Bolts
+        for (const bolt of state.lightningBolts) {
+          ctx.save();
+          ctx.strokeStyle = '#fef08a';
+          ctx.shadowColor = '#facc15';
+          ctx.shadowBlur = 18;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(bolt.x + 18, 0);
+          ctx.lineTo(bolt.x - 10, bolt.y * 0.45);
+          ctx.lineTo(bolt.x + 12, bolt.y * 0.72);
+          ctx.lineTo(bolt.x, bolt.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Draw Racers (sorted by visualLane for natural overlap)
+        const drawOrder = state.racers.slice().sort((a, b) => a.visualLane - b.visualLane);
+        for (const r of drawOrder) {
+          drawHorse(ctx, r, laneToY(r.visualLane), laneH);
+        }
+
+        // Draw Particles
+        for (const p of state.particles) {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Draw Confetti
+        for (const c of state.confetti) {
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.rotate(c.rot);
+          ctx.globalAlpha = Math.min(1, c.life);
+          ctx.fillStyle = c.color;
+          ctx.fillRect(-c.size / 2, -c.size / 4, c.size, c.size / 2);
+          ctx.restore();
+        }
+
+        // Draw Floating Skill/Status Texts
+        ctx.font = '800 12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        for (const ft of state.floatingTexts) {
+          ctx.globalAlpha = Math.max(0, Math.min(1, ft.life / (ft.maxLife * 0.6)));
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(0,0,0,0.85)';
+          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.fillStyle = ft.color;
+          ctx.fillText(ft.text, ft.x, ft.y);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+        ctx.restore();
+
+        renderMinimap();
+      }
+
+      function renderMinimap() {
+        const mw = miniCanvas.width;
+        const mh = miniCanvas.height;
+        miniCtx.clearRect(0, 0, mw, mh);
+
+        const finishX = getFinishX();
+        const total = Math.max(1, finishX - START_X);
+
+        // Dots for racers
+        for (const r of state.racers) {
+          const ratio = Math.max(0, Math.min(1, (r.x - START_X) / total));
+          const mx = 8 * dpr + ratio * (mw - 16 * dpr);
+          const my = mh * 0.25 + (r.lane / Math.max(1, state.racers.length - 1)) * (mh * 0.5);
+          miniCtx.fillStyle = r.color;
+          miniCtx.beginPath();
+          miniCtx.arc(mx, my, 3.2 * dpr, 0, Math.PI * 2);
+          miniCtx.fill();
+        }
+      }
+
+      // ============================================================
+      // 9. MAIN LOOP
+      // ============================================================
+      let rafId = null;
+      let lastTime = performance.now();
+
+      function tick(now) {
+        const realDt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        updateCamera(realDt);
+
+        if (state.phase === 'running' || state.phase === 'finished') {
+          stepSimulation(realDt * state.timeScale);
+          updateLeaderboardUI();
+        }
+
+        renderScene();
+        rafId = requestAnimationFrame(tick);
+      }
+
+      // ============================================================
+      // 10. UI EVENTS
+      // ============================================================
+      function startRace() {
+        audio.init();
+        elWinnerModal.classList.add('hidden');
+        if (window.innerWidth < 1024) {
+          elSetupPanel.classList.add('-translate-x-full');
+        }
+        if (state.phase === 'finished') {
+          buildRace(true);
+        }
+        state.phase = 'running';
+        state.chaosCooldown = 0;
+        state.autoChaosTimer = 5.5;
+        audio.playStartBell();
+        updateUiState();
+        setCommentary('🔫 탕!! 게이트가 열렸습니다! 모든 주자가 일제히 뛰쳐나갑니다!');
+      }
+
+      function resetRace(shuffle = false) {
+        elWinnerModal.classList.add('hidden');
+        state.phase = 'idle';
+        state.fastForward = false;
+        buildRace(shuffle);
+        updateUiState();
+      }
+
+      elBtnStart.addEventListener('click', startRace);
+      elBtnReset.addEventListener('click', () => resetRace(false));
+      elBtnChaos.addEventListener('click', () => triggerChaosEvent(false));
+      elBtnChaosFloat.addEventListener('click', () => triggerChaosEvent(false));
+
+      document.getElementById('btnPlayAgain').addEventListener('click', () => {
+        resetRace(true);
+        startRace();
+      });
+      document.getElementById('btnCloseModal').addEventListener('click', () => {
+        elWinnerModal.classList.add('hidden');
+      });
+
+      document.getElementById('btnCopyResult').addEventListener('click', () => {
+        if (!state.winnerRacer) return;
+        const sorted = getSortedRacers();
+        const top = sorted.slice(0, 6).map((r, i) => `${i + 1}등: ${r.name}`).join('\n');
+        const text = `🏇 [그랑프리 경마 내기 결과]\n주제: ${state.betTitle}\n코스: ${TRACK_THEMES[state.trackId].name} (${DISTANCES[state.distId].label})\n🏆 당첨 (${getTargetRankLabel()}): ${state.winnerRacer.name}\n\n[순위 요약]\n${top}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('📋 카톡에 바로 붙여넣기 하세요!'))
+            .catch(() => fallbackCopy(text));
+        } else {
+          fallbackCopy(text);
+        }
+      });
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); showToast('📋 결과가 복사되었습니다!'); }
+        catch (_) { showToast('복사에 실패했습니다.'); }
+        document.body.removeChild(ta);
+      }
+
+      elBetInput.addEventListener('input', () => {
+        state.betTitle = elBetInput.value.trim() || '🎯 경마 내기';
+        elHeaderBetBadge.textContent = state.betTitle;
+      });
+      document.querySelectorAll('.bet-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.betTitle = btn.dataset.bet;
+          elBetInput.value = state.betTitle;
+          elHeaderBetBadge.textContent = state.betTitle;
+        });
+      });
+
+      elNamesInput.addEventListener('input', () => {
+        if (state.phase === 'idle') buildRace(false);
+      });
+      document.getElementById('btnShuffle').addEventListener('click', () => {
+        audio.init();
+        resetRace(true);
+        showToast('🔀 출전 레인을 새로 추첨했습니다!');
+      });
+      document.getElementById('btnClearNames').addEventListener('click', () => {
+        elNamesInput.value = '';
+        resetRace(false);
+      });
+
+      document.querySelectorAll('.track-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.trackId = btn.dataset.track;
+          document.querySelectorAll('.track-btn').forEach(b => {
+            const act = b.dataset.track === state.trackId;
+            b.className = act
+              ? 'track-btn p-2 rounded-xl border text-center transition cursor-pointer bg-emerald-500/20 border-emerald-400 text-white'
+              : 'track-btn p-2 rounded-xl border text-center transition cursor-pointer bg-slate-900/70 border-slate-700/80 text-slate-300 hover:bg-slate-800';
+          });
+          resetRace(false);
+        });
+      });
+
+      document.querySelectorAll('.dist-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.distId = btn.dataset.dist;
+          document.querySelectorAll('.dist-btn').forEach(b => {
+            const act = b.dataset.dist === state.distId;
+            b.className = act
+              ? 'dist-btn py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer bg-cyan-500/20 border-cyan-400 text-cyan-200'
+              : 'dist-btn py-1.5 rounded-lg text-xs font-bold border transition cursor-pointer bg-slate-900/80 border-slate-700 text-slate-300 hover:bg-slate-800';
+          });
+          resetRace(false);
+        });
+      });
+
+      document.querySelectorAll('.rank-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.rankMode = btn.dataset.rankMode;
+          document.querySelectorAll('.rank-btn').forEach(b => {
+            const act = b.dataset.rankMode === state.rankMode;
+            b.className = act
+              ? 'rank-btn py-1.5 px-2 rounded-lg text-xs font-bold border transition cursor-pointer bg-amber-500/20 border-amber-400 text-amber-200'
+              : 'rank-btn py-1.5 px-2 rounded-lg text-xs font-bold border transition cursor-pointer bg-slate-900/80 border-slate-700 text-slate-300 hover:bg-slate-800';
+          });
+          elCustomRankRow.classList.toggle('hidden', state.rankMode !== 'custom');
+          updateUiState();
+          updateLeaderboardUI(true);
+        });
+      });
+
+      elCustomRankInput.addEventListener('input', () => {
+        state.customRank = Math.max(1, parseInt(elCustomRankInput.value, 10) || 1);
+        updateUiState(); updateLeaderboardUI(true);
+      });
+      document.getElementById('btnRankDec').addEventListener('click', () => {
+        state.customRank = Math.max(1, state.customRank - 1);
+        elCustomRankInput.value = state.customRank;
+        updateUiState(); updateLeaderboardUI(true);
+      });
+      document.getElementById('btnRankInc').addEventListener('click', () => {
+        state.customRank = Math.min(Math.max(1, state.racers.length), state.customRank + 1);
+        elCustomRankInput.value = state.customRank;
+        updateUiState(); updateLeaderboardUI(true);
+      });
+
+      elToggleSkills.addEventListener('change', () => { state.skillsEnabled = elToggleSkills.checked; });
+      elToggleAutoChaos.addEventListener('change', () => { state.autoChaosEnabled = elToggleAutoChaos.checked; });
+      elToggleSlowMo.addEventListener('change', () => { state.slowMoEnabled = elToggleSlowMo.checked; });
+
+      document.getElementById('btnSound').addEventListener('click', () => {
+        audio.enabled = !audio.enabled;
+        document.getElementById('soundIcon').textContent = audio.enabled ? '🔊' : '🔇';
+        if (audio.enabled) audio.init();
+      });
+      document.getElementById('btnToggleDrawer').addEventListener('click', () => {
+        elSetupPanel.classList.toggle('-translate-x-full');
+      });
+      document.getElementById('btnClearHistory').addEventListener('click', () => {
+        state.history = []; saveHistory(); renderHistory();
+      });
+
+      const setFF = (on) => {
+        state.fastForward = on && state.phase === 'running';
+        elBtnFastForward.classList.toggle('bg-cyan-500/35', state.fastForward);
+      };
+      elBtnFastForward.addEventListener('mousedown', () => setFF(true));
+      elBtnFastForward.addEventListener('touchstart', (e) => { e.preventDefault(); setFF(true); }, { passive: false });
+      window.addEventListener('mouseup', () => setFF(false));
+      window.addEventListener('touchend', () => setFF(false));
+
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (state.phase === 'idle') startRace();
+          else setFF(true);
+        }
+      });
+      window.addEventListener('keyup', (e) => {
+        if (e.code === 'Space') setFF(false);
+      });
+
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+        if (window.innerWidth >= 1024) elSetupPanel.classList.remove('-translate-x-full');
+      });
+
+      window.addEventListener('load', () => {
+        resizeCanvas();
+        if (window.innerWidth < 1024) elSetupPanel.classList.add('-translate-x-full');
+        renderHistory();
+        buildRace(false);
+        if (rafId) cancelAnimationFrame(rafId);
+        lastTime = performance.now();
+        rafId = requestAnimationFrame(tick);
+      });
+    })();
+  </script>
 </body>
 </html>
