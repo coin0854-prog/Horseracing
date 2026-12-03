@@ -77,6 +77,12 @@
         <span id="statusText">출발 대기</span>
       </div>
 
+      <button id="btnFeedback" type="button" title="제작자에게 피드백 보내기"
+        class="px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-xs font-semibold text-amber-200 border border-amber-400/40 transition flex items-center gap-1 cursor-pointer">
+        <span>💬</span>
+        <span class="hidden sm:inline">피드백</span>
+      </button>
+
       <button id="btnSound" type="button" title="효과음 켜기/끄기"
         class="px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700/70 transition flex items-center gap-1 cursor-pointer">
         <span id="soundIcon">🔊</span>
@@ -363,6 +369,89 @@
         </div>
       </div>
 
+      <!-- Pre-Race 2-Second Ad Overlay -->
+      <div id="adOverlay" class="hidden absolute inset-0 z-40 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="glass-panel animate-pop-in w-full max-w-md rounded-2xl overflow-hidden border border-slate-700/80 shadow-2xl">
+          <div class="flex items-center justify-between px-4 py-2 bg-slate-900/90 border-b border-slate-800">
+            <span class="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-400/30">SPONSORED AD</span>
+            <span id="adCountdownText" class="text-xs font-extrabold text-cyan-300">2초 후 경주 시작...</span>
+          </div>
+          <!-- Replace this slot with your own banner image / Google AdSense / Kakao AdFit tag -->
+          <div id="preRaceAdSlot" class="p-6 text-center bg-gradient-to-br from-slate-900 via-indigo-950/70 to-slate-900">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-gradient-to-br from-amber-400 to-rose-500 flex items-center justify-center text-2xl shadow-lg">🎁</div>
+            <div id="adHeadline" class="text-lg font-black text-white tracking-tight">오늘 내기 커피, 누가 쏠까요?</div>
+            <p id="adSubtext" class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+              이 영역에 배너 이미지나 스폰서 링크, 광고 스크립트를 넣어 수익화할 수 있습니다.
+            </p>
+            <a id="adCtaLink" href="https://vercel.com" target="_blank" rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 mt-4 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black transition">
+              <span id="adCtaText">자세히 보기 ↗</span>
+            </a>
+          </div>
+          <div class="h-1.5 w-full bg-slate-800 overflow-hidden">
+            <div id="adProgressBar" class="h-full bg-gradient-to-r from-cyan-400 via-emerald-400 to-amber-400 transition-all duration-75" style="width: 100%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Creator Feedback Modal (Gmail / Formspree) -->
+      <div id="feedbackModal" class="hidden absolute inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="glass-panel animate-pop-in w-full max-w-md rounded-2xl p-5 border border-slate-700/80 shadow-2xl">
+          <div class="flex items-center justify-between mb-3">
+            <div class="flex items-center gap-2">
+              <span class="text-lg">💬</span>
+              <h2 class="text-base font-extrabold text-white">제작자에게 피드백 보내기</h2>
+            </div>
+            <button id="btnCloseFeedback" type="button" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold cursor-pointer">✕</button>
+          </div>
+
+          <form id="feedbackForm" class="space-y-3 text-left">
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1">유형</label>
+              <div class="grid grid-cols-3 gap-1.5" id="fbTypeGroup">
+                <button type="button" data-fb-type="기능 건의" class="fb-type-btn py-1.5 rounded-lg text-xs font-bold border bg-emerald-500/20 border-emerald-400 text-emerald-200 cursor-pointer">💡 기능 건의</button>
+                <button type="button" data-fb-type="버그 제보" class="fb-type-btn py-1.5 rounded-lg text-xs font-bold border bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer">🐛 버그 제보</button>
+                <button type="button" data-fb-type="응원/기타" class="fb-type-btn py-1.5 rounded-lg text-xs font-bold border bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer">⭐ 응원/기타</button>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1">만족도</label>
+              <div class="flex items-center gap-1" id="fbStarGroup">
+                <button type="button" data-star="1" class="fb-star text-xl cursor-pointer transition hover:scale-110">⭐</button>
+                <button type="button" data-star="2" class="fb-star text-xl cursor-pointer transition hover:scale-110">⭐</button>
+                <button type="button" data-star="3" class="fb-star text-xl cursor-pointer transition hover:scale-110">⭐</button>
+                <button type="button" data-star="4" class="fb-star text-xl cursor-pointer transition hover:scale-110">⭐</button>
+                <button type="button" data-star="5" class="fb-star text-xl cursor-pointer transition hover:scale-110">⭐</button>
+                <span id="fbStarLabel" class="text-xs font-bold text-amber-300 ml-2">5 / 5</span>
+              </div>
+            </div>
+
+            <div>
+              <label for="fbNickname" class="block text-xs font-bold text-slate-300 mb-1">닉네임 (선택)</label>
+              <input id="fbNickname" type="text" maxlength="24" placeholder="익명"
+                class="w-full px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
+            </div>
+
+            <div>
+              <label for="fbMessage" class="block text-xs font-bold text-slate-300 mb-1">피드백 내용</label>
+              <textarea id="fbMessage" rows="3" required placeholder="추가했으면 하는 스킬, 장애물, 개선점을 자유롭게 적어주세요!"
+                class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 resize-none"></textarea>
+            </div>
+
+            <div class="flex items-center gap-2 pt-1">
+              <button type="submit" id="btnSubmitFeedback"
+                class="flex-1 py-2.5 px-3 rounded-xl bg-gradient-to-r from-emerald-400 to-cyan-400 hover:from-emerald-300 hover:to-cyan-300 text-slate-950 text-xs font-black transition cursor-pointer">
+                📧 Gmail로 피드백 보내기
+              </button>
+            </div>
+            <p class="text-[10px] text-slate-400 text-center leading-snug">
+              코드 상단의 <code class="text-cyan-300">CREATOR_GMAIL</code>을 본인 구글 이메일로 바꾸면 해당 메일로 수신됩니다.
+            </p>
+          </form>
+        </div>
+      </div>
+
       <!-- Toast -->
       <div id="toast" class="pointer-events-none hidden fixed bottom-16 right-5 z-50 px-4 py-2 rounded-xl bg-slate-900/95 border border-emerald-400/50 text-xs font-bold text-emerald-200 shadow-xl">
         복사되었습니다!
@@ -373,6 +462,20 @@
   <script>
     (() => {
       'use strict';
+
+      // ============================================================
+      // 0. DEPLOYMENT SETTINGS (Vercel 배포 전 본인 정보로 수정하세요!)
+      // ============================================================
+      const CREATOR_GMAIL = 'coin0854@naver.com'; // ← 피드백을 받을 본인 구글 이메일 주소
+      const FORMSPREE_ENDPOINT = ''; // ← (선택) Formspree 주소(https://formspree.io/f/xxxx)를 넣으면 메일창 없이 즉시 전송됨
+      const PRE_RACE_AD = {
+        enabled: true,
+        durationMs: 2000, // 경기 시작 전 광고 노출 시간 (2000ms = 2초)
+        headline: '오늘 내기 커피, 누가 쏠까요? ☕',
+        subtext: '이 영역에 배너 이미지, 스폰서 링크 또는 광고 태그를 넣어 운영할 수 있어요.',
+        ctaText: '자세히 보기 ↗',
+        ctaUrl: 'https://vercel.com'
+      };
 
       // ============================================================
       // 1. WEB AUDIO SYNTHESIZER
@@ -2407,12 +2510,21 @@
       // ============================================================
       // 10. UI EVENTS
       // ============================================================
-      function startRace() {
-        audio.init();
-        elWinnerModal.classList.add('hidden');
-        if (window.innerWidth < 1024) {
-          elSetupPanel.classList.add('-translate-x-full');
-        }
+      let adTimerId = null;
+      const elAdOverlay = document.getElementById('adOverlay');
+      const elAdCountdownText = document.getElementById('adCountdownText');
+      const elAdProgressBar = document.getElementById('adProgressBar');
+      const elAdHeadline = document.getElementById('adHeadline');
+      const elAdSubtext = document.getElementById('adSubtext');
+      const elAdCtaLink = document.getElementById('adCtaLink');
+      const elAdCtaText = document.getElementById('adCtaText');
+
+      if (elAdHeadline) elAdHeadline.textContent = PRE_RACE_AD.headline;
+      if (elAdSubtext) elAdSubtext.textContent = PRE_RACE_AD.subtext;
+      if (elAdCtaText) elAdCtaText.textContent = PRE_RACE_AD.ctaText;
+      if (elAdCtaLink) elAdCtaLink.href = PRE_RACE_AD.ctaUrl;
+
+      function beginRaceNow() {
         if (state.phase === 'finished') {
           buildRace(true);
         }
@@ -2424,7 +2536,50 @@
         setCommentary('🔫 탕!! 게이트가 열렸습니다! 모든 주자가 일제히 뛰쳐나갑니다!');
       }
 
+      function startRace() {
+        audio.init();
+        elWinnerModal.classList.add('hidden');
+        if (window.innerWidth < 1024) {
+          elSetupPanel.classList.add('-translate-x-full');
+        }
+        if (state.phase === 'finished') {
+          buildRace(true);
+        }
+        if (!PRE_RACE_AD.enabled || PRE_RACE_AD.durationMs <= 0) {
+          beginRaceNow();
+          return;
+        }
+
+        // Show 2-second pre-race ad overlay, then auto-dismiss & launch race
+        clearInterval(adTimerId);
+        elBtnStart.disabled = true;
+        elAdOverlay.classList.remove('hidden');
+        const totalMs = PRE_RACE_AD.durationMs;
+        const startedAt = performance.now();
+        elAdProgressBar.style.width = '100%';
+        elAdCountdownText.textContent = `${Math.ceil(totalMs / 1000)}초 후 경주 시작...`;
+
+        adTimerId = setInterval(() => {
+          const elapsed = performance.now() - startedAt;
+          const remain = Math.max(0, totalMs - elapsed);
+          elAdProgressBar.style.width = `${(remain / totalMs) * 100}%`;
+          if (remain <= 0) {
+            clearInterval(adTimerId);
+            adTimerId = null;
+            elAdOverlay.classList.add('hidden');
+            beginRaceNow();
+          } else {
+            elAdCountdownText.textContent = `${(remain / 1000).toFixed(1)}초 후 경주 시작...`;
+          }
+        }, 50);
+      }
+
       function resetRace(shuffle = false) {
+        if (adTimerId) {
+          clearInterval(adTimerId);
+          adTimerId = null;
+        }
+        elAdOverlay.classList.add('hidden');
         elWinnerModal.classList.add('hidden');
         state.phase = 'idle';
         state.fastForward = false;
@@ -2589,6 +2744,89 @@
       window.addEventListener('resize', () => {
         resizeCanvas();
         if (window.innerWidth >= 1024) elSetupPanel.classList.remove('-translate-x-full');
+      });
+
+      // ---- Creator Feedback Modal (Gmail / Formspree) ----
+      const elFeedbackModal = document.getElementById('feedbackModal');
+      const elFeedbackForm = document.getElementById('feedbackForm');
+      const elFbNickname = document.getElementById('fbNickname');
+      const elFbMessage = document.getElementById('fbMessage');
+      const elFbStarLabel = document.getElementById('fbStarLabel');
+      let fbType = '기능 건의';
+      let fbRating = 5;
+
+      document.getElementById('btnFeedback').addEventListener('click', () => {
+        elFeedbackModal.classList.remove('hidden');
+      });
+      document.getElementById('btnCloseFeedback').addEventListener('click', () => {
+        elFeedbackModal.classList.add('hidden');
+      });
+
+      document.querySelectorAll('.fb-type-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          fbType = btn.dataset.fbType;
+          document.querySelectorAll('.fb-type-btn').forEach(b => {
+            const act = b.dataset.fbType === fbType;
+            b.className = act
+              ? 'fb-type-btn py-1.5 rounded-lg text-xs font-bold border bg-emerald-500/20 border-emerald-400 text-emerald-200 cursor-pointer'
+              : 'fb-type-btn py-1.5 rounded-lg text-xs font-bold border bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800 cursor-pointer';
+          });
+        });
+      });
+
+      function renderStars() {
+        document.querySelectorAll('.fb-star').forEach(btn => {
+          const v = parseInt(btn.dataset.star, 10);
+          btn.style.opacity = v <= fbRating ? '1' : '0.28';
+        });
+        elFbStarLabel.textContent = `${fbRating} / 5`;
+      }
+      document.querySelectorAll('.fb-star').forEach(btn => {
+        btn.addEventListener('click', () => {
+          fbRating = parseInt(btn.dataset.star, 10) || 5;
+          renderStars();
+        });
+      });
+      renderStars();
+
+      elFeedbackForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const nick = elFbNickname.value.trim() || '익명';
+        const msg = elFbMessage.value.trim();
+        if (!msg) return;
+
+        const subject = `[그랑프리 경마 피드백] ${fbType} (${fbRating}점) - ${nick}`;
+        const body = `유형: ${fbType}
+별점: ${'⭐'.repeat(fbRating)} (${fbRating}/5)
+닉네임: ${nick}
+
+[내용]
+${msg}`;
+
+        if (FORMSPREE_ENDPOINT) {
+          try {
+            const res = await fetch(FORMSPREE_ENDPOINT, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+              body: JSON.stringify({ type: fbType, rating: fbRating, nickname: nick, message: msg })
+            });
+            if (res.ok) {
+              elFeedbackForm.reset();
+              fbRating = 5; renderStars();
+              elFeedbackModal.classList.add('hidden');
+              showToast('✅ 피드백이 제작자 이메일로 전송되었습니다!');
+              return;
+            }
+          } catch (_) {}
+        }
+
+        // Default: Open Gmail web compose window pre-filled to CREATOR_GMAIL
+        const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(CREATOR_GMAIL)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        window.open(gmailUrl, '_blank', 'noopener,noreferrer');
+        elFeedbackForm.reset();
+        fbRating = 5; renderStars();
+        elFeedbackModal.classList.add('hidden');
+        showToast('📧 Gmail 작성 창이 열렸습니다! 보내기를 눌러주세요.');
       });
 
       window.addEventListener('load', () => {
